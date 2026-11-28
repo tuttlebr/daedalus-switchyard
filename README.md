@@ -13,19 +13,17 @@ configuration; a running release uses the route file selected at deployment.
 
 ## Place in the Daedalus architecture
 
-The Rust agent sends model requests to Switchyard, which owns automatic effort
-classification, provider translation and model fallback. The agent calls the
-sandbox execution service and the context stack directly. Context owns ingestion,
-storage, embeddings, reranking and infrastructure MCP services; it is not one
-gateway endpoint. Hindsight is an externally owned integration.
+The Rust Agent sends model requests to Switchyard. Switchyard classifies a new
+automatic task, calls the selected provider and streams the reply. A local
+target can point to Dynamo. For tool calls, the Agent handles authorization and
+execution. It calls Context for retrieval and infrastructure tools, Sandbox for
+execution, and Hindsight for bank-scoped memory.
 
-A representative tool request follows agent → Switchyard → provider → agent.
-The agent executes the requested retrieval or sandbox tool, checks its result,
-and sends the resulting continuation through Switchyard. That continuation is
-classified again on the automatic route; an explicit alias stays explicit.
-Switchyard does not own tool authorization, workspace state, corpus publication
-or retries of executed tool effects. Retrieved text and execution output remain
-untrusted model input, not routing permissions.
+After a tool returns, the Agent sends its result and the target that served
+the previous response to Switchyard. A valid target lets the gateway continue
+the same run without another classifier call, even on a different replica.
+Explicit aliases bypass the classifier. The Agent treats retrieved text and
+tool output as untrusted input. [Routing lifecycle](docs/standalone-decision-routing.md)
 
 Correlate model calls using propagated request IDs. Agent run IDs, provider
 affinity, sandbox execution IDs, ingestion jobs and MCP sessions are separate
@@ -79,6 +77,7 @@ routing policy, and provider definitions live separately:
 | File | What to edit there |
 | --- | --- |
 | `config/decision/groundhog.toml` | Local Groundhog decision endpoint, served model, timeout, and input limits |
+| `config/decision/bison.toml` | Alternative local Bison decision profile for a service running that model |
 | `config/decision/elephant.toml` | Self-hosted SGLang decision endpoint, model discovery, timeout, and input budget |
 | `config/routing/four-category.toml` | Stage routing, classifier instructions and categories, default probability gates, and common public aliases |
 | `config/llms/<provider>.toml` | Provider clients, credential references, models, generation settings, and headers |
@@ -309,9 +308,11 @@ fixtures test compatibility separately from the current deployment policy.
 `tests/test_responses_transport.py` discovers native Responses aliases and checks
 forced streaming, target defaults, caller reasoning overrides and tool-result
 IDs against a synthetic provider. It also checks native snapshot corrections;
-see [native Responses snapshots](docs/responses-native-snapshots.md). `tests/test_stream_contract.py` calls every
-route of every provider file through both Chat and Responses with streaming on,
-off and omitted, and checks that the reply uses the mode the caller requested.
+see [native Responses snapshots](docs/responses-native-snapshots.md).
+`tests/test_stream_contract.py` calls every route in every shipped profile
+through both Chat and Responses. It checks that the provider receives
+`stream=true` and the client receives SSE whether the caller requests streaming, sets it
+to false or omits the field.
 It also drops the upstream connection mid-stream and checks the terminal
 `SwitchyardError` frame whose message starts with `upstream transport error: `;
 the Daedalus agent retries on that frame. These fixtures do not verify real

@@ -28,9 +28,9 @@ The current implementation creates several obstacles:
 
 1. The agent builds model requests from a shared history using `request.chat_history = history.clone()` in `builder/runtime/src/agent.rs`. Changing the model carries earlier private messages and tool results to the new destination.
 2. Switchyard's automatic route selects a capability target and retains it through tool continuations. Context isolation and outbound destination restrictions require separate enforcement.
-3. The Daedalus workflow leaves effort selection to the automatic `daedalus` route when `model_profile` is omitted. Explicit canonical effort levels remain fixed; retired `default`, `deep`, `deep_max`, and `none` profiles are rejected. Task routing must preserve that explicit intent.
+3. With `model_profile` omitted, the Agent uses its main model. Switchyard selects an effort when that model is the automatic `daedalus` route. Explicit canonical effort levels remain fixed. The Agent rejects the retired `default`, `deep`, `deep_max`, and `none` profiles.
 4. The skill reads Gmail, Calendar, and potentially personal health memory early. A public-news step later in the same history can still contain private information.
-5. Standalone fallback uses the selected route's `default_target`; current provider files expose no local destination contract. Historical Composite configurations can move a local selection to a cloud target. Neither behavior implements the destination restrictions proposed here.
+5. Standalone fallback uses the selected route's `default_target`. The shipped `routes_local.toml` sends its generation targets to Dynamo. Other profiles can send the same public alias to a hosted provider. Historical Composite configurations could also fall back from a local target to a cloud target. The proposed destination restriction would need to hold across both selection and fallback.
 
 Disabling session retention alone does not address these problems. The required change is to retain workflow state locally while constructing distinct model contexts for separately scoped work.
 

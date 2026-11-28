@@ -39,15 +39,16 @@ fallback becomes the serving target for subsequent calls. Errors after output
 begins follow the existing stream and partial-result handling.
 
 Change category criteria and probability gates in
-`config/routing/four-category.toml`, decision endpoint/budget settings in
-`config/decision/groundhog.toml` or `config/decision/elephant.toml`, and target models/defaults in the selected
-`config/llms/` fragment. The root profile can override any of these when composed.
+`config/routing/four-category.toml`. Each root profile selects a classifier
+from `config/decision/` and its target models from `config/llms/`. The root
+profile can override either fragment.
 Caller-supplied reasoning fields override a selected target's defaults through
 a shallow merge; omit those overrides when measuring the configured mapping.
 
 The gateway sends each new task to the decision service selected by the route.
-The Groundhog profile requires `baselabs/groundhog-1` on the local `decision-api` Service.
-The Elephant profile discovers its served model. Both use validated choice
+The shipped profiles require `baselabs/groundhog-1` on the local `decision-api`
+Service. The optional Bison fragment requires `baselabs/bison-1`, and the
+Elephant fragment discovers the served model. Each uses validated choice
 probabilities to select a target.
 Classification failures send new tasks to the default target.
 
