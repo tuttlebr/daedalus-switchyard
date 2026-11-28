@@ -1,0 +1,12 @@
+# The decision-api Service can also serve Elephant. Require the local Groundhog model.
+[routes.stage.classifier]
+type = "decision_api"
+base_url = "http://decision-api.daedalus.svc.cluster.local:30000/v1"
+model = "baselabs/groundhog-1"
+classify_trigger = "user_turn"
+timeout_ms = 45000
+recent_turn_window = 6
+max_input_tokens = "auto"
+# Groundhog renders its own System One prompt. Switchyard's token fitter uses Elephant's template.
+truncate_input = false
+max_request_bytes = 65536

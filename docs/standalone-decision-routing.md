@@ -40,13 +40,13 @@ begins follow the existing stream and partial-result handling.
 
 Change category criteria and probability gates in
 `config/routing/four-category.toml`, decision endpoint/budget settings in
-`config/decision/bison.toml` or `config/decision/elephant.toml`, and target models/defaults in the selected
+`config/decision/groundhog.toml` or `config/decision/elephant.toml`, and target models/defaults in the selected
 `config/llms/` fragment. The root profile can override any of these when composed.
 Caller-supplied reasoning fields override a selected target's defaults through
 a shallow merge; omit those overrides when measuring the configured mapping.
 
 The gateway sends each new task to the decision service selected by the route.
-The Bison profile requires `baselabs/bison-1` on the local `decision-api` Service.
+The Groundhog profile requires `baselabs/groundhog-1` on the local `decision-api` Service.
 The Elephant profile discovers its served model. Both use validated choice
 probabilities to select a target.
 Classification failures send new tasks to the default target.
@@ -54,7 +54,7 @@ Classification failures send new tasks to the default target.
 Routing does not provide a local-processing or privacy boundary.
 The judge receives the opening task and six recent messages. The Elephant
 profile also retains the latest user instruction outside that window.
-The Bison profile checks the serialized request size and uses the
+The Groundhog profile checks the serialized request size and uses the
 model's advertised context limit. Elephant fits the prompt with its
 tokenizer. Count fallback events separately from accepted judge choices.
 

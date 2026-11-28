@@ -3,14 +3,14 @@
 Each decision profile sets an input budget for the classifier. The answering
 model receives the complete request and applies its own context limit.
 
-## Local Bison
+## Local Groundhog
 
-`config/decision/bison.toml` selects `baselabs/bison-1` on the `decision-api`
+`config/decision/groundhog.toml` selects `baselabs/groundhog-1` on the `decision-api`
 Service in `daedalus`. Switchyard reads the model's `max_model_len` from
 `/v1/models` and sends the state and routing question to `/v1/systemone`.
-Bison renders the question with OneJev and reports the input token count and
+Groundhog renders the question with OneJev and reports the input token count and
 zero output tokens. The SGLang token fitter uses a different prompt template,
-so the Bison profile sets `truncate_input = false`.
+so the Groundhog profile sets `truncate_input = false`.
 
 Discovery and scoring share a 45-second deadline. The default target handles
 timeouts, classifier requests over 65,536 bytes, scorer errors, and responses

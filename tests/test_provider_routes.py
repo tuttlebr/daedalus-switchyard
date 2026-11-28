@@ -46,18 +46,19 @@ class ProviderRoutesTest(unittest.TestCase):
                     self.assertEqual(classifier["max_input_tokens"], 131072)
                     self.assertEqual(classifier["api_key_env"], "BASETEN_API_KEY")
                 else:
+                    self.assertEqual(classifier["model"], "baselabs/groundhog-1")
                     self.assertNotIn("baseten", classifier)
                     self.assertEqual(classifier["max_input_tokens"], "auto")
-                self.assertEqual(classifier["truncate_input"], classifier["model"] != "baselabs/bison-1")
+                self.assertEqual(classifier["truncate_input"], "baseten" in classifier)
                 self.assertEqual(set(classifier["choices"]), CATEGORIES)
                 for choice in classifier["choices"].values():
                     self.assertIn(choice["target"], targets)
                     self.assertTrue(0 <= choice["min_probability"] <= 1)
 
-    def test_bison_fragment_selects_the_local_model_without_credentials(self):
-        classifier = load_config(ROOT / "config/decision/bison.toml")["routes"]["stage"]["classifier"]
+    def test_groundhog_fragment_selects_the_local_model_without_credentials(self):
+        classifier = load_config(ROOT / "config/decision/groundhog.toml")["routes"]["stage"]["classifier"]
         self.assertEqual(classifier["base_url"], "http://decision-api.daedalus.svc.cluster.local:30000/v1")
-        self.assertEqual(classifier["model"], "baselabs/bison-1")
+        self.assertEqual(classifier["model"], "baselabs/groundhog-1")
         self.assertNotIn("baseten", classifier)
         self.assertNotIn("api_key_env", classifier)
 
