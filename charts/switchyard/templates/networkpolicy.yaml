@@ -22,6 +22,12 @@ spec:
             matchLabels:
               app.kubernetes.io/name: hindsight
               app.kubernetes.io/component: api
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: phoenix
+          podSelector:
+            matchLabels:
+              app: phoenix
       ports:
         - protocol: TCP
           port: {{ .Values.service.port }}

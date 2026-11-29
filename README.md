@@ -463,8 +463,9 @@ and Prometheus ServiceMonitor are disabled by default; the latter can scrape
 The Service preserves HTTP NodePort **30260** for home-LAN clients throughout
 `192.168.1.0/24`, including ordinary clients outside the cluster. For example,
 use `http://192.168.1.234:30260/v1`; the same port works on each cluster node.
-Daedalus agent and Hindsight API pods in the same namespace are also permitted
-by the chart's ingress policy and use:
+The chart's ingress policy also permits the Daedalus agent and Hindsight API
+pods in the Switchyard namespace and the `app=phoenix` pods in the `phoenix`
+namespace. These clients use:
 
 ```text
 http://switchyard.daedalus.svc.cluster.local:4000/v1
