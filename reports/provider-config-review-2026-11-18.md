@@ -1,17 +1,14 @@
 # Provider streaming and reasoning review — 2026-11-18
 
-This is a historical review snapshot. Provider files and the available profiles
-have changed since it was written, including the addition of blended routing.
-Use the [configuration guide](../README.md#provider-configurations) and compose
-the selected `routes_*.toml` for current behavior; the tables and test results
-below describe only the reviewed configuration.
+The six profiles tested on November 18 predate blended routing and later provider
+changes. For current behavior, compose the selected `routes_*.toml` using the
+[configuration guide](../README.md#provider-configurations).
 
 All six provider fragments and six composed entrypoints define streaming for all
 24 generation targets. The tested gateway enforces SSE even when callers omit
 `stream` or send `false`. Reasoning defaults are present everywhere, but Nebius
 has a documented wire-contract mismatch and Baseten has conflicting model/API
-documentation. No live inference requests were sent, and no provider configuration
-was changed by this review.
+documentation. The checks used synthetic requests and left provider configuration unchanged.
 
 ## Coverage
 
@@ -55,10 +52,9 @@ and `xhigh`. It does not declare top-level `reasoning_effort`. The
 [Chat schema](https://docs.tokenfactory.nebius.com/api-reference/inference/create-chat-completion)
 does declare that field and additionally permits `max`.
 
-This is a confirmed documentation/config mismatch, not a demonstrated live
-rejection: Responses allows additional properties, so all four existing payloads
-pass schema validation without checking that field's meaning. They could be
-ignored or supported by an undocumented extension. Synthetic gateway capture
+Responses allows additional properties, so all four payloads pass schema
+validation. Whether Nebius honors the undeclared field, ignores it or rejects
+the request remains untested. Synthetic gateway capture
 confirms Switchyard forwards the top-level field unchanged. Adding a nested caller
 override can therefore leave both forms in the outgoing body.
 
@@ -66,8 +62,8 @@ Smallest correction candidate: use `reasoning = { effort = "..." }` for Response
 The existing `xhigh`, `medium`, and `low` fit that schema. Do not mechanically move
 `max`: nested `max` fails validation. Confirm live extension support or explicitly
 choose a supported maximum mapping before changing that target. No transport or
-endpoint change is needed merely to investigate this mismatch. There is no local
-`config/api-spec/nebius.spec.json`; this review used the published schema privately.
+endpoint change is needed merely to investigate this mismatch. The schema check used a private copy of the published schema because the
+repository has no `config/api-spec/nebius.spec.json`.
 
 ### Verification gap — Baseten Responses and model-specific guidance disagree
 
@@ -113,10 +109,9 @@ Chat fields or expand the Responses enum based on that guide alone.
   `daedalus/none` alias. No requirement in this request makes `instant` always-on.
   Its [catalog](https://docs.together.ai/docs/serverless/models) lists the exact model.
 
-All web evidence was checked on 2026-11-18. The local Together spec is explicitly
-a documentation-derived compatibility profile, not an official schema export.
-Baseten and Fireworks local snapshots lack provenance; current official documents
-were consulted rather than treating those snapshots as authoritative by themselves.
+The provider references date to 2026-11-18. Together’s local compatibility
+profile derives from its documentation. Baseten and Fireworks lack provenance
+for their local snapshots, so their findings also rely on the official documents.
 
 ## Validation performed
 

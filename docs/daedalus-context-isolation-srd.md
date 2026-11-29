@@ -165,7 +165,7 @@ The optimization target is total cost and completion time per successful briefin
 
 ## 7. Proposed task contract
 
-The following is an illustrative internal contract. The team must version and validate the final schema and its gateway mapping before use.
+Version and validate the final schema and its gateway mapping before using an internal contract like this one.
 
 ```json
 {

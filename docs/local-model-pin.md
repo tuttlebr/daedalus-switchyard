@@ -10,9 +10,8 @@ shared Dynamo gateway. Both aliases selected the same weights, including
 for clients configured for image input.
 
 The historical serving artifact was pinned separately to revision
-`c6cc2e8ffa353403213d6b9b18aaf8eb684d705a`. A request model name does not verify
-loaded weights, backend configuration, output quality or application benefit.
-Deployment evidence must establish the actual serving artifact.
+`c6cc2e8ffa353403213d6b9b18aaf8eb684d705a`. Check the deployed artifact to identify which weights and backend configuration
+served a request. Evaluate output quality and application benefit separately.
 
 | Route configuration  | Fixed local targets                |
 | -------------------- | ---------------------------------- |

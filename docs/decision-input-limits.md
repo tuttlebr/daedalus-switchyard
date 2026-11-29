@@ -17,8 +17,7 @@ timeouts, classifier requests over 65,536 bytes, scorer errors, and responses
 whose input token count reaches the advertised serving limit.
 
 For a service running `baselabs/bison-1`, `config/decision/bison.toml` selects
-that model with the same deadline, byte limit and truncation setting. The root
-profiles in this checkout select Groundhog.
+that model with the same deadline, byte limit and truncation setting. The bundled root profiles select Groundhog.
 
 ## Self-hosted Elephant
 

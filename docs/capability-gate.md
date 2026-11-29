@@ -2,9 +2,9 @@
 
 `scripts/deploy.sh` snapshots the selected routes file and checks every distinct
 provider/model/settings combination before changing Kubernetes Secrets or the
-Helm release. A failed generation or tool check exits unsuccessfully and preserves
-the active route. Context-window checks are advisory and do not block deployment.
-The same snapshot is used for validation and deployment.
+Helm release. If a generation or tool check fails, the script exits and preserves the active
+route. Context-window checks can warn without blocking deployment. The script
+deploys the same snapshot it validated.
 
 The gate also reads each target's `/models` catalog and reports its advertised
 `context_window` in tokens. It matches the exact model ID and accepts the

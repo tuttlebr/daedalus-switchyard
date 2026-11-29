@@ -1,15 +1,13 @@
 # Switchyard on Daedalus
 
-This repository builds NVIDIA-NeMo Switchyard v0.3.0 from commit
+Daedalus builds NVIDIA-NeMo Switchyard v0.3.0 from commit
 `336196f6fbfc97ddc71c1700f6092e564e9f23c2` with local patches for target-model
 aliases, Fireworks transport compatibility, credential redaction, Composite
-fallback, and native decision routing. It deploys a non-root Helm workload in
-the `daedalus` namespace.
+fallback, and native decision routing. The Helm chart runs the gateway as a non-root workload in the `daedalus` namespace.
 
 The gateway exposes OpenAI Chat Completions (`/v1/chat/completions`), OpenAI
 Responses (`/v1/responses`), and Anthropic Messages (`/v1/messages`), plus
-`/v1/models`, `/health`, and `/metrics`. The routes below describe the repository
-configuration; a running release uses the route file selected at deployment.
+`/v1/models`, `/health`, and `/metrics`. The route file selected at deployment determines which routes the gateway serves.
 
 ## Place in the Daedalus architecture
 
@@ -27,10 +25,10 @@ tool output as untrusted input. [Routing lifecycle](docs/standalone-decision-rou
 
 Correlate model calls using propagated request IDs. Agent run IDs, provider
 affinity, sandbox execution IDs, ingestion jobs and MCP sessions are separate
-identities. Source routes, rendered ConfigMaps and running image revisions are
-separate evidence; validate all affected owners when their shared contract changes.
-The parent monorepo's `daedalus-co-design` skill coordinates these checks and
-retains sanitized lessons. Repository tests remain the gateway's local contract.
+identities. When a shared contract changes, test the gateway locally and check the source routes,
+rendered ConfigMaps and running image revisions across the affected services. Use
+the parent monorepo’s `daedalus-co-design` skill for the joint check and its
+sanitized findings.
 
 ### Connect an Agent or another client
 
@@ -113,10 +111,9 @@ local table such as `[routes.stage.classifier.choices.low]`. Remove a local
 override to inherit the shared value again.
 
 `routes_blended.toml` selects `config/llms/blended.toml`, which defines clients
-for multiple providers and assigns a client to each target. This is a normal
-composed profile: the classifier still chooses among four task categories.
-Provider diversity does not add general cross-provider failover; the automatic
-route's configured `default_target` remains its fallback. API-key discovery
+for multiple providers and assigns a client to each target. The classifier chooses among the same four task categories. The automatic route
+falls back to its configured `default_target`. Other providers in the profile
+do not provide general failover. API-key discovery
 includes every declared client, even a client not currently used by a target,
 so supply its credentials or deliberately remove that unused declaration in
 your own profile. Inspect the composed file for current models and settings.
@@ -253,9 +250,8 @@ environment variables, discovered by `scripts/list_api_key_envs.py`.
 
 ## Automatic decision service
 
-Provision the decision service separately and make its configured endpoint
-reachable from the gateway. This repository builds the gateway; its chart does
-not install the classifier model server. `/health` checks the gateway process,
+The gateway chart requires a separately provisioned decision service. Make its
+configured endpoint reachable from the gateway. `/health` checks the gateway process,
 so also check classification through the selected route when integrating a new
 decision endpoint. Explicit aliases can work while automatic requests fall back
 because the classifier is unavailable.
