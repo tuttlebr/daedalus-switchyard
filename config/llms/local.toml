@@ -11,22 +11,26 @@ base_url = "http://mx-inkling-2-mini-l40s-tp2-frontend.daedalus-dynamo.svc.clust
 id = "max"
 model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
+serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "max" } }
 
 [targets.high]
 id = "high"
 model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
+serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
 
 [targets.low]
 id = "low"
 model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
+serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "medium" } }
 
 [targets.instant]
 id = "instant"
 model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
+serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "low" } }

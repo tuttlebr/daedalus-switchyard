@@ -1,0 +1,90 @@
+diff --git a/crates/switchyard-runner/src/config.rs b/crates/switchyard-runner/src/config.rs
+index 91811a6..fc805b7 100644
+--- a/crates/switchyard-runner/src/config.rs
++++ b/crates/switchyard-runner/src/config.rs
+@@ -285,7 +285,13 @@ impl DeploymentConfig {
+             );
+             routes.push((config.id.clone(), route));
+         }
++        let windows = self
++            .targets
++            .values()
++            .filter_map(|target| Some((target.id.clone(), target.serving_context_tokens?.get())))
++            .collect();
+         let runner = Runner::new(routes)
++            .with_target_windows(windows)
+             .with_fallback_url(fallback_base_url)
+             .with_provider_api_keys(provider_api_keys);
+         Ok(runner)
+@@ -605,6 +611,8 @@ struct LlmClientConfig {
+ #[derive(Debug, Deserialize)]
+ #[serde(deny_unknown_fields)]
+ struct TargetConfig {
++    /// Combined input and output capacity of this deployment, when verified.
++    serving_context_tokens: Option<std::num::NonZeroU32>,
+     // Unique routing identity. Without `model`, also the provider model ID.
+     id: ModelId,
+     model: Option<ModelId>,
+diff --git a/crates/switchyard-runner/src/runner.rs b/crates/switchyard-runner/src/runner.rs
+index 249e312..1514f07 100644
+--- a/crates/switchyard-runner/src/runner.rs
++++ b/crates/switchyard-runner/src/runner.rs
+@@ -16,6 +16,7 @@ use crate::{ModelCapabilities, Route, RunnerError};
+ /// Immutable named route table.
+ pub struct Runner {
+     routes: Vec<(ModelId, Route)>,
++    target_windows: BTreeMap<ModelId, u32>,
+     fallback_base_url: Option<String>,
+     provider_api_keys: Vec<String>,
+ }
+@@ -61,11 +62,22 @@ impl Runner {
+     pub fn new(routes: Vec<(ModelId, Route)>) -> Self {
+         Self {
+             routes,
++            target_windows: BTreeMap::new(),
+             fallback_base_url: None,
+             provider_api_keys: Vec::new(),
+         }
+     }
+ 
++    pub(crate) fn with_target_windows(mut self, windows: BTreeMap<ModelId, u32>) -> Self {
++        self.target_windows = windows;
++        self
++    }
++
++    /// Combined context capacity for the destination that served a completion.
++    pub fn target_window(&self, model: &ModelId) -> Option<u32> {
++        self.target_windows.get(model).copied()
++    }
++
+     /// Registers deployment-owned API keys for serving-surface output redaction.
+     /// TOML loading registers these automatically; programmatic hosts must supply them.
+     pub fn with_provider_api_keys(mut self, keys: Vec<String>) -> Self {
+diff --git a/crates/switchyard-server/src/lib.rs b/crates/switchyard-server/src/lib.rs
+index 58ebc0d..e79bc2b 100644
+--- a/crates/switchyard-server/src/lib.rs
++++ b/crates/switchyard-server/src/lib.rs
+@@ -1078,6 +1078,9 @@ async fn handle_llm_request(
+     } = output;
+     // The response carries the candidate that actually served it. Fall back to the routing
+     // selection for algorithms that return a response without an offloaded model call.
++    let serving_window = response
++        .served_model()
++        .and_then(|target| state.runner.target_window(target));
+     let served_model = response.served_model().cloned().or(Some(selected_model));
+     let mut response = if let Some(served_model) = served_model.as_ref() {
+         let cache_eligible = cache_probe
+@@ -1119,6 +1122,13 @@ async fn handle_llm_request(
+     }
+     if let Some(served_model) = served_model.as_ref() {
+         attach_routing_headers(&mut response, served_model.as_str());
++        if let Some(tokens) = serving_window {
++            insert_routing_header(
++                &mut response,
++                "x-switchyard-context-window",
++                &tokens.to_string(),
++            );
++        }
+     }
+     response
+ }

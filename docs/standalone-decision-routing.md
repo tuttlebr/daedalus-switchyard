@@ -25,6 +25,13 @@ provider or model in a later configuration changes where that target goes.
 The agent's per-attempt correlation ID
 remains distinct. Provider session affinity is configured on the provider client.
 
+A target with a verified combined input and output capacity can declare
+`serving_context_tokens`. On Chat and Responses completions, the gateway sends
+`x-switchyard-context-window` for the target that actually served the request,
+including fallback and explicit passthrough. A target without a declared capacity
+omits the header. The local Inkling targets declare 524,288 tokens. Update the
+field when the serving recipe changes. The classifier has its own input limit.
+
 Direct API clients can use a fresh task ID for each independent task and reuse
 it for retries and tool calls. A session ID plus a stable turn ID or replayed
 history also identifies a user turn. A client can carry the serving target from

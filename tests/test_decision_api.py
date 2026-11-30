@@ -62,7 +62,7 @@ class ProbeSchemaTest(unittest.TestCase):
 @unittest.skipUnless(BINARY, "set SWITCHYARD_TEST_BINARY to the built binary")
 class DecisionGatewayTest(unittest.TestCase):
     @contextmanager
-    def gateway(self, response=None, model="baselabs/elephant-1", timeout_ms=2000, base_suffix="/v1", standalone=False, truncate=False, trigger=None, forward_auth=False, hosted=False):
+    def gateway(self, response=None, model="baselabs/elephant-1", timeout_ms=2000, base_suffix="/v1", standalone=False, truncate=False, trigger=None, forward_auth=False, hosted=False, windows=None):
         state = {"response": response or verdict(), "judges": [], "providers": [], "provider_headers": [],
                  "models": [{"id": "baselabs/elephant-1", "max_model_len": 4096}], "discoveries": [],
                  "discovery_status": 200, "discovery_delay": 0, "judge_delay": 0,
@@ -155,6 +155,8 @@ id = "{target}"
 model = "fixture-{target}"
 llm_client = "fixture"
 '''
+                    if windows and target in windows:
+                        source += f'serving_context_tokens = {windows[target]}\n'
                 limit = 'max_input_tokens = "auto"' if truncate else ""
                 if hosted:
                     limit = 'max_input_tokens = 131072\nbaseten = { response_model = "fixture-bison-backend" }'
@@ -225,7 +227,7 @@ target = "low"
             upstream.server_close()
             thread.join(timeout=5)
 
-    def request(self, url, session="fixture", model="daedalus", messages=None, endpoint="chat/completions", headers=None):
+    def request(self, url, session="fixture", model="daedalus", messages=None, endpoint="chat/completions", headers=None, return_headers=False):
         messages = messages or [{"role": "user", "content": "What is 7 + 9?"}]
         body = {"model": model, "stream": False,
                 "input" if endpoint == "responses" else "messages": messages}
@@ -237,7 +239,19 @@ target = "low"
                 self.assertEqual(result["status"], "completed")
             else:
                 self.assertEqual(result["choices"][0]["message"]["content"], "16")
-            return response.headers["x-model-router-selected-model"]
+            return response.headers if return_headers else response.headers["x-model-router-selected-model"]
+
+    def test_capacity_follows_serving_target_including_provider_fallback(self):
+        for endpoint in ("chat/completions", "responses"):
+            with self.subTest(endpoint=endpoint), self.gateway(standalone=True, windows={"low": 32768, "max": 65536}) as (url, state):
+                headers = self.request(url, endpoint=endpoint, return_headers=True)
+                self.assertEqual(headers["x-switchyard-context-window"], "32768")
+                state["provider_status"]["fixture-low"] = 503
+                headers = self.request(url, endpoint=endpoint, return_headers=True)
+                self.assertEqual(headers["x-model-router-selected-model"], "max")
+                self.assertEqual(headers["x-switchyard-context-window"], "65536")
+            with self.gateway(standalone=True) as (url, _):
+                self.assertIsNone(self.request(url, endpoint=endpoint, return_headers=True).get("x-switchyard-context-window"))
 
     def test_real_elephant_response_selects_low_through_both_apis(self):
         with self.gateway() as (url, state):
