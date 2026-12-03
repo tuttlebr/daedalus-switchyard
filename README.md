@@ -233,6 +233,17 @@ routing sessions. The gateway preserves standard `user` through Responses-to-Cha
 translation and allowlists `x-request-id`. Inbound arbitrary provider-affinity
 headers are not forwarded with server-owned credentials.
 
+Outbound TLS to providers, fallback targets and an HTTPS decision service offers
+the hybrid `X25519MLKEM768` key exchange first and sends a classical X25519 share
+in the same hello. An endpoint that supports the hybrid group negotiates it, which
+keeps a recorded prompt or completion closed to someone who later breaks X25519.
+Any other endpoint completes the X25519 handshake it used before.
+`hybrid-key-exchange.patch` sets this order for every TLS client in the binary,
+and the image build stops if the offer changes. The provider decides which group
+a session uses, so confirm a new endpoint with
+`openssl s_client -connect HOST:443 -groups X25519MLKEM768` before treating its
+traffic as protected against later decryption.
+
 Some provider files use `${GLOBAL_SESSION_ID}` in `llm_clients.*.extra_headers`.
 Set it in the environment or `.env` when required by the selected file. Rendering
 substitutes only those header values, once. Caller environment overrides `.env`;
