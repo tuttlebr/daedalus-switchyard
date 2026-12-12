@@ -260,11 +260,13 @@ class StreamContractTest(unittest.TestCase):
                 {"role": "tool", "tool_call_id": "call_fixture", "content": receipt},
             ]},
         }
-        for source in ("local", "fireworks", "openai"):
+        for source, target in (("local", "low"), ("fireworks", "low"),
+                               ("fireworks", "instant"), ("openai", "low")):
             with self.gateway(ROOT / f"routes_{source}.toml") as (call, state, config):
+                expected = config["targets"][target]["extra_body"]
                 for inbound, fields in histories.items():
-                    with self.subTest(source=source, inbound=inbound):
-                        _, response = call("daedalus/low", inbound, True, **fields)
+                    with self.subTest(source=source, target=target, inbound=inbound):
+                        _, response = call(f"daedalus/{target}", inbound, True, **fields)
                         self.assertIn("OK", response)
                         [(endpoint, body)] = state["captured"]
                         sent = json.dumps(body)
@@ -273,20 +275,20 @@ class StreamContractTest(unittest.TestCase):
                         self.assertIn("Visible answer.", sent)
                         if source == "local":
                             self.assertEqual(endpoint, "/v1/chat/completions")
-                            expected = config["targets"]["low"]["extra_body"]["chat_template_kwargs"]
-                            self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"], expected["reasoning_effort"])
+                            self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"],
+                                             expected["chat_template_kwargs"]["reasoning_effort"])
                             assistant, result = body["messages"][-2:]
                             self.assertEqual(assistant["tool_calls"][0]["id"], "call_fixture")
                             self.assertEqual(json.loads(assistant["tool_calls"][0]["function"]["arguments"]), json.loads(args))
                             self.assertEqual((result["tool_call_id"], result["content"]), ("call_fixture", receipt))
                         else:
                             self.assertEqual(endpoint, "/v1/responses")
-                            self.assertEqual(body["reasoning"], config["targets"]["low"]["extra_body"]["reasoning"])
+                            self.assertEqual(body["reasoning"], expected["reasoning"])
                             function, result = body["input"][-2:]
                             self.assertEqual((function["call_id"], json.loads(function["arguments"])), ("call_fixture", json.loads(args)))
                             self.assertEqual((result["call_id"], result["output"]), ("call_fixture", receipt))
                         if source == "fireworks":
-                            self.assertEqual(body["reasoning_history"], "disabled")
+                            self.assertEqual(body["reasoning_history"], expected["reasoning_history"])
                         if source == "openai":
                             if inbound == "responses":
                                 self.assertIn(trace, body["input"])
