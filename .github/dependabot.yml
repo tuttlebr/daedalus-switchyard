@@ -1,0 +1,19 @@
+# Keep routine updates small enough for one maintainer to review.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      compatible-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      compatible-updates:
+        update-types: [minor, patch]

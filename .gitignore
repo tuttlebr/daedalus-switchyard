@@ -6,3 +6,13 @@ __pycache__/
 .deploy-backups/
 *.bk
 docs/investigations
+
+# Local credentials and development files
+.env.*
+!.env.example
+.kube/
+kubeconfig
+*.kubeconfig
+*.key
+*.pem
+.venv/

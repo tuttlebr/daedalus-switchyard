@@ -9,6 +9,13 @@ The gateway exposes OpenAI Chat Completions (`/v1/chat/completions`), OpenAI
 Responses (`/v1/responses`), and Anthropic Messages (`/v1/messages`), plus
 `/v1/models`, `/health`, and `/metrics`. The route file selected at deployment determines which routes the gateway serves.
 
+Daedalus is a personal project by [Brandon Tuttle](https://github.com/tuttlebr).
+It has no company affiliation.
+
+[Get help](SUPPORT.md) · [Accessibility](SUPPORT.md#accessibility) ·
+[Contribute](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) ·
+[Report a vulnerability](SECURITY.md#report-a-vulnerability) · [License](#license)
+
 ## Place in the Daedalus architecture
 
 The Rust Agent sends model requests to Switchyard. Switchyard classifies a new
@@ -511,3 +518,12 @@ Use an explicit model such as `daedalus/high` to bypass classification.
 Routed responses include `x-model-router-selected-model` and, when available,
 `x-model-router-rationale`. The selected-model header identifies the target,
 such as `high` or `xhigh`; the upstream request uses its configured `model`.
+
+## License
+
+The original work in this repository is licensed under the
+[Apache License, Version 2.0](LICENSE).
+The [upstream Switchyard source](https://github.com/NVIDIA-NeMo/Switchyard),
+code included in patches and provider specifications retain their own terms.
+Check the [pinned revision](Dockerfile) and provenance in `config/api-spec/`
+before redistributing them.
