@@ -46,10 +46,11 @@ class ProviderRoutesTest(unittest.TestCase):
                     self.assertEqual(classifier["max_input_tokens"], 131072)
                     self.assertEqual(classifier["api_key_env"], "BASETEN_API_KEY")
                 else:
-                    self.assertEqual(classifier["model"], "baselabs/groundhog-1")
+                    self.assertEqual(classifier["base_url"], "http://decision-api.daedalus.svc.cluster.local:30000/v1")
+                    self.assertEqual(classifier["model"], "auto")
                     self.assertNotIn("baseten", classifier)
                     self.assertEqual(classifier["max_input_tokens"], "auto")
-                self.assertEqual(classifier["truncate_input"], "baseten" in classifier)
+                self.assertIs(classifier["truncate_input"], True)
                 self.assertEqual(set(classifier["choices"]), CATEGORIES)
                 for choice in classifier["choices"].values():
                     self.assertIn(choice["target"], targets)
@@ -59,6 +60,7 @@ class ProviderRoutesTest(unittest.TestCase):
         classifier = load_config(ROOT / "config/decision/groundhog.toml")["routes"]["stage"]["classifier"]
         self.assertEqual(classifier["base_url"], "http://decision-api.daedalus.svc.cluster.local:30000/v1")
         self.assertEqual(classifier["model"], "baselabs/groundhog-1")
+        self.assertIs(classifier["truncate_input"], False)
         self.assertNotIn("baseten", classifier)
         self.assertNotIn("api_key_env", classifier)
 

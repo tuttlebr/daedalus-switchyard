@@ -17,12 +17,15 @@ timeouts, classifier requests over 65,536 bytes, scorer errors, and responses
 whose input token count reaches the advertised serving limit.
 
 For a service running `baselabs/bison-1`, `config/decision/bison.toml` selects
-that model with the same deadline, byte limit and truncation setting. The bundled root profiles select Groundhog.
+that model with the same deadline, byte limit and truncation setting.
 
 ## Self-hosted Elephant
 
-`config/decision/elephant.toml` uses the SGLang discovery and tokenizer endpoints.
-Its settings are
+The bundled provider profiles include `config/decision/elephant.toml`.
+The GB10 runtime implements the same discovery, tokenization and choice
+prompt format as the L40S SGLang runtime. Discovery, prompt fitting and
+scoring share a 15-second deadline. Long prompts on the GB10 can take
+several seconds to score.
 
 ```toml
 [routes.stage.classifier]

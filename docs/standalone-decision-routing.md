@@ -53,10 +53,10 @@ Caller-supplied reasoning fields override a selected target's defaults through
 a shallow merge; omit those overrides when measuring the configured mapping.
 
 The gateway sends each new task to the decision service selected by the route.
-The shipped profiles require `baselabs/groundhog-1` on the local `decision-api`
-Service. The optional Bison fragment requires `baselabs/bison-1`, and the
-Elephant fragment discovers the served model. Each uses validated choice
-probabilities to select a target.
+The shipped profiles use the Elephant fragment to discover the single model
+on the local `decision-api` Service. The optional Groundhog and Bison fragments
+require `baselabs/groundhog-1` and `baselabs/bison-1`, respectively.
+Each uses validated choice probabilities to select a target.
 Classification failures send new tasks to the default target.
 
 Routing does not provide a local-processing or privacy boundary.

@@ -93,7 +93,7 @@ For example, `routes_baseten.toml` selects:
 ```toml
 include = [
   "config/llms/baseten.toml",
-  "config/decision/groundhog.toml",
+  "config/decision/elephant.toml",
   "config/routing/four-category.toml",
 ]
 schema_version = 1
