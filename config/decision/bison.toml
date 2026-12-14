@@ -7,6 +7,5 @@ classify_trigger = "user_turn"
 timeout_ms = 45000
 recent_turn_window = 6
 max_input_tokens = "auto"
-# Bison renders its own System One prompt. Switchyard's token fitter uses Elephant's template.
 truncate_input = false
 max_request_bytes = 65536
