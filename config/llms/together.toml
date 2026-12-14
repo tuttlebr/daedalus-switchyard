@@ -1,31 +1,34 @@
 # Provider clients and generation targets.
 # stream=true enforces SSE for every generation call (including caller stream=false).
+# Together serves Inkling through Chat. Switchyard translates Responses callers.
+# https://docs.together.ai/docs/inference/responses-api#supported-models
 [llm_clients.together]
-format = "openai_responses"
+format = "openai_chat"
 base_url = "https://api.together.ai/v1"
 api_key_env = "TOGETHER_API_KEY"
 
 [targets.max]
 id = "max"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
-extra_body = { stream = true, reasoning = { effort = "high" } }
+extra_body = { stream = true, reasoning_effort = "high" }
 
 [targets.high]
 id = "high"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
-extra_body = { stream = true, reasoning = { effort = "medium" } }
+extra_body = { stream = true, reasoning_effort = "medium" }
 
 [targets.low]
 id = "low"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
-extra_body = { stream = true, reasoning = { effort = "low" } }
+extra_body = { stream = true, reasoning_effort = "low" }
 
+# Low is Together Chat's lightest documented effort.
 [targets.instant]
 id = "instant"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
-extra_body = { stream = true, reasoning = { effort = "none" } }
+extra_body = { stream = true, reasoning_effort = "low" }
 # ------------------------------------------------------------------------------

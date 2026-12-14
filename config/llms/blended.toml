@@ -21,7 +21,7 @@ base_url = "https://api.tokenfactory.us-north1.nebius.com/v1"
 api_key_env = "NEBIUS_API_KEY"
 
 [llm_clients.together]
-format = "openai_responses"
+format = "openai_chat"
 base_url = "https://api.together.ai/v1"
 api_key_env = "TOGETHER_API_KEY"
 
@@ -32,24 +32,24 @@ api_key_env = "OPENROUTER_API_KEY"
 
 [targets.max]
 id = "max"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
-llm_client = "baseten"
-extra_body = { stream = true, reasoning = { effort = "high" } }
+model = "gpt-6.3-astra"
+llm_client = "openai"
+extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "max" }, store = false }
 
 [targets.high]
 id = "high"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
-llm_client = "baseten"
-extra_body = { stream = true, reasoning = { effort = "medium" } }
+model = "accounts/fireworks/models/inkling-2-small"
+llm_client = "fireworks"
+extra_body = { stream = true, reasoning = { effort = "xhigh" } }
 
 [targets.low]
 id = "low"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast"
-llm_client = "baseten"
+model = "accounts/fireworks/models/inkling-2-mini"
+llm_client = "fireworks"
 extra_body = { stream = true, reasoning = { effort = "low" } }
 
 [targets.instant]
 id = "instant"
-model = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
-llm_client = "fireworks"
-extra_body = { stream = true, reasoning_history = "disabled" }
+model = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"
+llm_client = "baseten"
+extra_body = { stream = true }

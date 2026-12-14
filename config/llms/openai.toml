@@ -7,9 +7,9 @@ api_key_env = "OPENAI_API_KEY"
 
 [targets.max]
 id = "max"
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 llm_client = "openai"
-extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "xhigh" }, store = false }
+extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "max" }, store = false }
 
 [targets.high]
 id = "high"
@@ -19,7 +19,7 @@ extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summar
 
 [targets.low]
 id = "low"
-model = "gpt-6.1-terra"
+model = "gpt-6-luna"
 llm_client = "openai"
 extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "medium" }, store = false }
 

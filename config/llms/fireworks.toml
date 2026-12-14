@@ -10,24 +10,23 @@ extra_headers = { x-multi-turn-session-id = "${GLOBAL_SESSION_ID}", x-session-af
 id = "max"
 model = "accounts/fireworks/models/inkling-2-small"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "xhigh" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "max" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
 
 [targets.high]
 id = "high"
 model = "accounts/fireworks/models/inkling-2-small"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "medium" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
 
 [targets.low]
 id = "low"
-model = "accounts/fireworks/models/inkling-2-mini"
+model = "accounts/fireworks/models/inkling-2-small"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "medium" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "low" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
 
-# Keep reasoning enabled; instant shares the lightest depth with low.
 [targets.instant]
 id = "instant"
 model = "accounts/fireworks/models/inkling-2-mini"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "low" }, reasoning_history = "disabled", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "minimal" }, reasoning_history = "disabled", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
 # ------------------------------------------------------------------------------

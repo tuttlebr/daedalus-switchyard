@@ -260,7 +260,7 @@ class StreamContractTest(unittest.TestCase):
                 {"role": "tool", "tool_call_id": "call_fixture", "content": receipt},
             ]},
         }
-        for source, target in (("local", "low"), ("fireworks", "low"),
+        for source, target in (("local", "low"), ("together", "high"), ("fireworks", "low"),
                                ("fireworks", "instant"), ("openai", "low")):
             with self.gateway(ROOT / f"routes_{source}.toml") as (call, state, config):
                 expected = config["targets"][target]["extra_body"]
@@ -273,10 +273,13 @@ class StreamContractTest(unittest.TestCase):
                         self.assertNotIn("old-trace", sent)
                         self.assertIn(user["content"], sent)
                         self.assertIn("Visible answer.", sent)
-                        if source == "local":
+                        if source in ("local", "together"):
                             self.assertEqual(endpoint, "/v1/chat/completions")
-                            self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"],
-                                             expected["chat_template_kwargs"]["reasoning_effort"])
+                            if source == "local":
+                                self.assertEqual(body["chat_template_kwargs"], expected["chat_template_kwargs"])
+                            else:
+                                self.assertEqual(body["reasoning_effort"], expected["reasoning_effort"])
+                                self.assertNotIn("reasoning", body)
                             assistant, result = body["messages"][-2:]
                             self.assertEqual(assistant["tool_calls"][0]["id"], "call_fixture")
                             self.assertEqual(json.loads(assistant["tool_calls"][0]["function"]["arguments"]), json.loads(args))
@@ -298,6 +301,22 @@ class StreamContractTest(unittest.TestCase):
                             self.assertNotIn("private-ciphertext", sent)
                             self.assertNotIn("tool-trace", sent)
 
+    def test_together_chat_preserves_explicit_effort_from_both_apis(self):
+        with self.gateway(ROOT / "routes_together.toml") as (call, state, config):
+            target = config["targets"]["max"]
+            override = "low" if target["extra_body"]["reasoning_effort"] != "low" else "high"
+            for inbound, fields in (("chat", {"reasoning_effort": override}),
+                                    ("responses", {"reasoning": {"effort": override}})):
+                with self.subTest(inbound=inbound):
+                    _, raw = call("daedalus/max", inbound, False, **fields)
+                    self.assertIn("OK", raw)
+                    [(endpoint, body)] = state["captured"]
+                    self.assertEqual(endpoint, "/v1/chat/completions")
+                    self.assertEqual(body["model"], target["model"])
+                    self.assertEqual(body["reasoning_effort"], override)
+                    self.assertNotIn("reasoning", body)
+                    self.assertIs(body["stream"], True)
+
     def test_fallback_applies_its_own_replay_policy(self):
         config = tomllib.loads(compose_source(ROOT / "routes_blended.toml"))
         config["routes"]["stage"]["classifier"]["classify_trigger"] = "every_request"
@@ -305,7 +324,7 @@ class StreamContractTest(unittest.TestCase):
         config["llm_clients"]["openai"].update(
             base_url="http://strict-provider.invalid/v1", requires_reasoning_replay=True
         )
-        config["targets"]["low"]["model"] = "optional-provider"
+        config["targets"]["low"].update(model="optional-provider", llm_client="baseten")
         config["targets"]["high"].update(model="strict-provider", llm_client="openai")
         reasoning = {"type": "reasoning", "id": "rs_call", "summary": [], "encrypted_content": "opaque"}
         with tempfile.TemporaryDirectory() as directory:

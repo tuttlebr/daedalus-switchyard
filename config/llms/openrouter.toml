@@ -7,19 +7,19 @@ api_key_env = "OPENROUTER_API_KEY"
 
 [targets.max]
 id = "max"
-model = "meta/muse-spark-open:nitro"
+model = "openai/gpt-6.3-astra:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "max" } }
 
 [targets.high]
 id = "high"
-model = "deepseek/deepseek-v4.1-flash-1017:nitro"
+model = "openai/gpt-6.2-sol:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "high" } }
 
 [targets.low]
 id = "low"
-model = "deepseek/deepseek-v4.1-flash-1017:nitro"
+model = "openai/gpt-6-luna:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "low" } }
 

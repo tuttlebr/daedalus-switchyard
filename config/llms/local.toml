@@ -1,4 +1,4 @@
-# The Dynamo frontend serves this model directly without a provider API key.
+# Use the original Thinking Machines checkpoint on the keyless Dynamo frontend.
 [llm_clients.local]
 format = "openai_chat"
 base_url = "http://mx-inkling-2-mini-l40s-tp2-frontend.daedalus-dynamo.svc.cluster.local:8000/v1"
@@ -16,21 +16,21 @@ extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "max" 
 
 [targets.high]
 id = "high"
-model = "inkling-codex"
+model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
 
 [targets.low]
 id = "low"
-model = "inkling-codex"
-llm_client = "local"
-serving_context_tokens = 524288
-extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "medium" } }
-
-[targets.instant]
-id = "instant"
-model = "inkling-codex"
+model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "low" } }
+
+[targets.instant]
+id = "instant"
+model = "thinkingmachines/Inkling-2-Mini"
+llm_client = "local"
+serving_context_tokens = 524288
+extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "minimal" } }

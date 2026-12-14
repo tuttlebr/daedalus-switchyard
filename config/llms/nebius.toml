@@ -5,27 +5,28 @@ format = "openai_responses"
 base_url = "https://api.tokenfactory.us-north1.nebius.com/v1"
 api_key_env = "NEBIUS_API_KEY"
 
+# Use the us-north1 model IDs and the Responses reasoning.effort field.
 [targets.max]
 id = "max"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "meta-models/muse-spark-open"
 llm_client = "nebius"
-extra_body = { stream = true, reasoning_effort = "max" }
+extra_body = { stream = true, reasoning = { effort = "xhigh" } }
 
 [targets.high]
 id = "high"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "meta-models/muse-spark-open"
 llm_client = "nebius"
-extra_body = { stream = true, reasoning_effort = "xhigh" }
+extra_body = { stream = true, reasoning = { effort = "high" } }
 
 [targets.low]
 id = "low"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "nvidia/Nemotron-3.5-Super-VL"
 llm_client = "nebius"
-extra_body = { stream = true, reasoning_effort = "medium" }
+extra_body = { stream = true, reasoning = { effort = "low" } }
 
 [targets.instant]
 id = "instant"
-model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+model = "nvidia/Nemotron-3.5-Super-VL"
 llm_client = "nebius"
-extra_body = { stream = true, reasoning_effort = "low" }
+extra_body = { stream = true, reasoning = { effort = "none" } }
 # ------------------------------------------------------------------------------
