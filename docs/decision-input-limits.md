@@ -3,48 +3,36 @@
 Each decision profile sets an input budget for the classifier. The answering
 model receives the complete request and applies its own context limit.
 
-## Local Groundhog
+## Nemotron 3.5 Decision 8B NVFP4
 
-`config/decision/groundhog.toml` selects `baselabs/groundhog-1` on the `decision-api`
-Service in `daedalus`. Switchyard reads the model's `max_model_len` from
-`/v1/models` and sends the state and routing question to `/v1/systemone`.
-Groundhog renders the question with OneJev and reports the input token count and
-zero output tokens. The SGLang token fitter uses a different prompt template,
-so the Groundhog profile sets `truncate_input = false`.
-
-Discovery and scoring share a 45-second deadline. The default target handles
-timeouts, classifier requests over 65,536 bytes, scorer errors, and responses
-whose input token count reaches the advertised serving limit.
-
-For a service running `baselabs/bison-1`, `config/decision/bison.toml` selects
-that model with the same deadline, byte limit and truncation setting.
-
-## Self-hosted Elephant
-
-The bundled provider profiles include `config/decision/elephant.toml`.
-The GB10 runtime implements the same discovery, tokenization and choice
-prompt format as the L40S SGLang runtime. Discovery, prompt fitting and
-scoring share a 15-second deadline. Long prompts on the GB10 can take
-several seconds to score.
+Every bundled provider profile includes [the Nemotron fragment](../config/decision/nemotron.toml).
 
 ```toml
 [routes.stage.classifier]
-model = "auto"
+model = "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4"
 max_input_tokens = "auto"
 truncate_input = true
+timeout_ms = 15000
 ```
 
-The served model and context limit come from `/v1/models`, not a hard-coded
-model name or a prior deployment observation. The serving limit is authoritative;
-a tokenizer's separate architectural maximum is not used as the serving budget.
-The limit is refreshed on each classification, including when the model ID is
-pinned but `max_input_tokens` is automatic.
+Switchyard requires exactly one matching entry in `GET /v1/models` and reads
+its `max_model_len` on each classification. The serving limit can be lower
+than the tokenizer's architectural maximum. Switchyard reserves one position,
+so a 16,384-token context allows up to 16,383 tokens for the routing read.
 
-The supported SGLang generic SystemOne scorer requires the formatted input to be
-strictly shorter than the serving context. Thus a 16384-token context allows
-16383 input tokens on this scoring path. Switchyard counts the entire prompt,
-including routing instructions, options and the hosted chat template, through
-the service's `/v1/tokenize` endpoint. It does not equate bytes with tokens.
+The [gateway patch](../patches/decision-api-nemotron.patch) matches
+[SGLang's NemotronDecisionEncoder](https://github.com/sgl-project/sglang/blob/2e64d25d1312e677ba40503748eb44f7bddc7e52/python/sglang/srt/entrypoints/systemone/nemotron_decision.py)
+and the [checkpoint template](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4/blob/ef1a265d1bb1cf78685ef48cf249a9e3e0b28535/decision_template.jinja).
+It renders a single choice with ordered option codes, escapes control tokens
+in data, and includes the state separator and readout token. It counts that
+prompt through `/v1/tokenize` with `add_special_tokens = false`. Scoring uses
+the original question and serialized state on `/v1/systemone`. Nemotron
+rejects nonempty `chat_template_kwargs`.
+
+## Fitting and fallback
+
+Nemotron and Elephant share a 15-second deadline for discovery, fitting and
+scoring. Both use the same excerpt policy and support up to 26 routing options.
 
 Requests that fit keep their selected conversation context. Oversized state is
 replaced by marked excerpts, preserving both ends of each field. The opening
@@ -61,30 +49,42 @@ tool window. Tool-result messages normalized to the user role do not replace it.
 Private reasoning continues to be omitted. Unsupported media follows the
 existing fallback policy.
 
-With truncation enabled, the old `max_request_bytes` rejection gate is bypassed:
-a request larger than 64 KiB can still fit the model and need no truncation.
-Without truncation, existing configurations retain their byte guard and numeric
-token ceiling. Discovery, tokenization, fitting and scoring share the existing
-classifier deadline (`timeout_ms`, currently two seconds). Missing serving metadata,
-unavailable tokenization, a changed prompt renderer or routing instructions that cannot fit by themselves
-use the configured fallback; the gateway does not submit a known oversized
-prompt to the scorer.
+With fitting enabled, requests larger than 64 KiB can still fit the model.
+Without fitting, the gateway enforces `max_request_bytes`. Missing serving
+metadata, tokenizer errors, instructions that cannot fit and a mismatch
+between the measured and reported token counts all select the default target.
 
-This implementation matches the pinned SGLang **generic SystemOne** renderer
-used by Elephant, with up to 26 choice labels. Clef's joint-schema renderer is
-different and is not covered by this tokenization mode. SGLang's general
-`--allow-auto-truncate` flag does not fix Elephant's scoring path: that path
-explicitly rejects overflowing prompts before the general truncation handler.
+## Other decision profiles
 
-The image must include `patches/decision-api-input-budget.patch`, applied after
-the standalone decision patch by the Dockerfile. Validate that the selected
-image supports these fields before deploying the routes.
+[Elephant](../config/decision/elephant.toml) discovers the service's single
+model with `model = "auto"`. For Elephant, the [input budget patch](../patches/decision-api-input-budget.patch)
+counts the generic System One choice prompt as a chat message with thinking
+disabled. That renderer also works with the GB10 Elephant runtime. Use the
+matching fragment when switching checkpoints.
 
-For QA, inspect `decision_api_input_prepared` events or routing evidence's
-`input` object: `context_limit`, `input_tokens`, `original_request_bytes`,
-`request_bytes`, and `truncated`. They contain sizes and flags, not prompt text.
+## Local Groundhog
+
+`config/decision/groundhog.toml` selects `baselabs/groundhog-1` on the `decision-api`
+Service in `daedalus`. Switchyard reads the model's `max_model_len` from
+`/v1/models` and sends the state and routing question to `/v1/systemone`.
+Groundhog renders the question with OneJev and reports the input token count and
+zero output tokens. The SGLang token fitter uses a different prompt template,
+so the Groundhog profile sets `truncate_input = false`.
+
+Discovery and scoring share a 45-second deadline. The default target handles
+timeouts, classifier requests over 65,536 bytes, scorer errors, and responses
+whose input token count reaches the advertised serving limit.
+
+For a service running `baselabs/bison-1`, `config/decision/bison.toml` selects
+that model with the same deadline, byte limit and truncation setting.
+
+## Verification
+
+Inspect `decision_api_input_prepared` events for `context_limit`, `input_tokens`,
+`original_request_bytes`, `request_bytes` and `truncated`. These fields record
+sizes and flags without logging the prompt.
 The 20-question probe discovers the same hosted limit and checks token counts
-for its small synthetic cases; gateway tests cover truncation itself.
+for its small synthetic cases. Gateway tests cover truncation itself.
 
 Validation covers changing served limits, missing/invalid metadata, exact input
 boundaries, tokenizer errors and deadlines, oversized instructions, Unicode tool

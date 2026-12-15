@@ -81,9 +81,10 @@ routing policy, and provider definitions live separately:
 
 | File | What to edit there |
 | --- | --- |
+| `config/decision/nemotron.toml` | NVIDIA Nemotron 3.5 Decision 8B NVFP4, the default local classifier for every shipped profile |
 | `config/decision/groundhog.toml` | Local Groundhog decision endpoint, served model, timeout, and input limits |
 | `config/decision/bison.toml` | Alternative local Bison decision profile for a service running that model |
-| `config/decision/elephant.toml` | Self-hosted SGLang decision endpoint, model discovery, timeout, and input budget |
+| `config/decision/elephant.toml` | Optional Elephant profile with automatic model discovery and token fitting |
 | `config/routing/four-category.toml` | Stage routing, classifier instructions and categories, default probability gates, and common public aliases |
 | `config/llms/<provider>.toml` | Provider clients, credential references, models, generation settings, and headers |
 | `routes_<profile>.toml` | Component selection and intentional differences for that combination |
@@ -93,7 +94,7 @@ For example, `routes_baseten.toml` selects:
 ```toml
 include = [
   "config/llms/baseten.toml",
-  "config/decision/elephant.toml",
+  "config/decision/nemotron.toml",
   "config/routing/four-category.toml",
 ]
 schema_version = 1
@@ -283,20 +284,27 @@ so also check classification through the selected route when integrating a new
 decision endpoint. Explicit aliases can work while automatic requests fall back
 because the classifier is unavailable.
 
-The `[routes.stage]` table uses `decision_api`. The Groundhog profile selects
-`baselabs/groundhog-1` on the `decision-api` Service in `daedalus`. Elephant uses
-`model = "auto"` to discover its single model. Both profiles read the serving
-limit from `/v1/models` and score requests through `/v1/systemone`.
-The service receives SystemOne state and an `effort` choice question containing
-the four categories plus `uncertain`. The gateway validates identity, options,
-normalized probabilities and usage; optional `x_label_mass` does not gate routing.
+The shipped routes use [Nemotron 3.5 Decision 8B NVFP4](config/decision/nemotron.toml).
+Switchyard requires `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` on the local
+`decision-api` Service. It reads the serving limit from `/v1/models`, counts
+the checkpoint's choice prompt through `/v1/tokenize`, and sends a System One
+`effort` question to `/v1/systemone`. The gateway checks model identity,
+option probabilities and token usage before applying the category thresholds.
 
-Judge context includes client instructions, the opening task, six recent
-messages and tool names. The gateway omits private reasoning. Groundhog uses
-the default target when its judge request exceeds the
-65,536-byte budget or the model's input limit. For Elephant the gateway fits
-judge context with the service's tokenizer. The answering model receives the
-original request. Unsupported media or a failed classifier uses the fallback.
+Build the gateway with [the Nemotron patch](patches/decision-api-nemotron.patch)
+when switching from Elephant. Older images send chat settings that Nemotron
+rejects. The decision service must run the matching
+[checkpoint](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4/tree/ef1a265d1bb1cf78685ef48cf249a9e3e0b28535)
+on a compatible SGLang build. Check for a successful
+`decision_api_input_prepared` event. A `high` response can also mean the
+classifier failed and Switchyard used the default target.
+
+The classifier sees the opening task, client instructions, six recent messages,
+the latest user instruction and tool names. It omits private reasoning and
+shortens only the classifier input when necessary. The text-only classifier
+leaves unsupported media to the route's default target. The answering model
+receives the original request. The optional Elephant, Groundhog and Bison
+profiles remain available for services running those checkpoints.
 See [input limits](docs/decision-input-limits.md) and
 [standalone routing](docs/standalone-decision-routing.md).
 

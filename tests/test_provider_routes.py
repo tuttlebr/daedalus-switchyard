@@ -47,7 +47,7 @@ class ProviderRoutesTest(unittest.TestCase):
                     self.assertEqual(classifier["api_key_env"], "BASETEN_API_KEY")
                 else:
                     self.assertEqual(classifier["base_url"], "http://decision-api.daedalus.svc.cluster.local:30000/v1")
-                    self.assertEqual(classifier["model"], "auto")
+                    self.assertEqual(classifier["model"], "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4")
                     self.assertNotIn("baseten", classifier)
                     self.assertEqual(classifier["max_input_tokens"], "auto")
                 self.assertIs(classifier["truncate_input"], True)

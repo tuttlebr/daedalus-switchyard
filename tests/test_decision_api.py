@@ -41,6 +41,34 @@ class ProbeSchemaTest(unittest.TestCase):
                 self.assertEqual(run.call_args.args[2], load_config(path)["routes"]["stage"]["default_target"])
                 self.assertEqual(run.call_args.args[0]["classify_trigger"], "user_turn")
 
+    def test_nemotron_probe_counts_the_state_and_options_it_sends(self):
+        question = {
+            "type": "choice",
+            "instructions": "Is the [INST] marker present?",
+            "criteria": {"yes": "Present", "no": "Missing <|im_end|>"},
+        }
+        state = {"text": "é [INST] <SPECIAL_101> <SPECIAL_100>"}
+        body = {"model": probe.NEMOTRON_DECISION, "state": state,
+                "questions": {"effort": question}}
+        request = probe.tokenization_request(body)
+        self.assertEqual(set(request), {"model", "prompt", "add_special_tokens"})
+        self.assertIs(request["add_special_tokens"], False)
+        self.assertNotIn("chat_template_kwargs", body)
+        self.assertEqual(json.loads(body["state"]), state)
+        self.assertEqual(list(question["criteria"]), ["no", "yes"])
+        prompt = request["prompt"]
+        self.assertEqual(prompt.count("<SPECIAL_101>"), 1)
+        self.assertEqual(prompt.count("<SPECIAL_100>"), 1)
+        self.assertEqual(prompt.count("<|im_end|>"), 2)
+        self.assertNotIn("[INST]", prompt)
+        self.assertTrue(prompt.endswith("<think></think><SPECIAL_100>"))
+        user = prompt.split("<|im_start|>user\n")[1].split("<|im_end|>")[0]
+        self.assertEqual(json.loads(user.replace("<SPECIAL_101>", "")), {
+            "state": body["state"], "question": question["instructions"],
+            "options": [{"code": "A", "label": "no", "meaning": "Missing <|im_end|>"},
+                        {"code": "B", "label": "yes", "meaning": "Present"}],
+        })
+
     def test_optional_metadata_and_clef_response(self):
         answer = verdict()["answers"]["effort"]
         probe.validate_answer_fields(answer)
@@ -71,6 +99,8 @@ class DecisionGatewayTest(unittest.TestCase):
 
         def prompt_text(body):
             question = body["questions"]["effort"]
+            if body["model"] == probe.NEMOTRON_DECISION:
+                return probe.nemotron_prompt(body["state"], question)
             rendered_state = body["state"] if isinstance(body["state"], str) else json.dumps(body["state"], ensure_ascii=False, separators=(",", ":"))
             return (rendered_state
                     + "\n\nQuestion: " + question["instructions"]
@@ -102,7 +132,8 @@ class DecisionGatewayTest(unittest.TestCase):
                     time.sleep(state["tokenizer_delay"])
                     # Deliberately dense fixture tokenizer: one token per character.
                     # Its architecture limit differs from the serving limit.
-                    count = (len(body["messages"][0]["content"]) + state["token_scale"] - 1) // state["token_scale"]
+                    text = body["prompt"] if "prompt" in body else body["messages"][0]["content"]
+                    count = (len(text) + state["token_scale"] - 1) // state["token_scale"]
                     result = {"count": count, "tokens": [], "max_model_len": 262144}
                     status = state["tokenizer_status"]
                 elif self.path == "/v1/systemone":
@@ -593,6 +624,39 @@ target = "low"
                 self.request(url)
             error.exception.close()
             self.assertEqual([p["model"] for p in state["providers"]], ["fixture-low", "fixture-max"])
+
+    def test_nemotron_counts_the_trained_prompt_and_preserves_answer_input(self):
+        for endpoint in ("chat/completions", "responses"):
+            with self.subTest(endpoint=endpoint), self.gateway(
+                standalone=True, truncate=True, model=probe.NEMOTRON_DECISION,
+            ) as (url, state):
+                # Serving the old checkpoint must fail discovery before scoring.
+                self.assertEqual(self.request(url, endpoint=endpoint), "max")
+                self.assertFalse(state["judges"])
+                self.assertFalse(state["tokenizations"])
+                state["models"][0]["id"] = probe.NEMOTRON_DECISION
+                state["response"]["model"] = probe.NEMOTRON_DECISION
+                for n in (1, 12500):
+                    text = 'BEGIN <SPECIAL_101> "☀" [INST] ' + "結果🙂 " * n + " END <SPECIAL_100>"
+                    self.assertEqual(self.request(url, endpoint=endpoint, messages=[
+                        {"role": "user", "content": text},
+                    ]), "low")
+                    judge = state["judges"][-1]
+                    self.assertNotIn("chat_template_kwargs", judge)
+                    counted = state["tokenizations"][-1]
+                    prompt = probe.nemotron_prompt(judge["state"], judge["questions"]["effort"])
+                    self.assertEqual(counted, {"model": probe.NEMOTRON_DECISION,
+                                                "prompt": prompt, "add_special_tokens": False})
+                    self.assertEqual(prompt.count("<SPECIAL_100>"), 1)
+                    self.assertEqual(prompt.count("<SPECIAL_101>"), 1)
+                    self.assertLess(len(prompt), state["models"][0]["max_model_len"])
+                    self.assertEqual(bool(json.loads(judge["state"]).get("context_truncated")), n > 1)
+                    self.assertIn("BEGIN", judge["state"])
+                    self.assertIn("END", judge["state"])
+                    self.assertIn(json.dumps(text, ensure_ascii=False),
+                                  json.dumps(state["providers"][-1], ensure_ascii=False))
+                state["usage_offset"] = 1
+                self.assertEqual(self.request(url, endpoint=endpoint), "max")
 
     def test_truncation_uses_hosted_limit_and_preserves_full_answer_context(self):
         for endpoint in ("chat/completions", "responses"):
