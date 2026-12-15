@@ -1,0 +1,99 @@
+diff --git a/crates/libsy-llm-client/src/client.rs b/crates/libsy-llm-client/src/client.rs
+--- a/crates/libsy-llm-client/src/client.rs
++++ b/crates/libsy-llm-client/src/client.rs
+@@ -319,6 +319,8 @@
+             normalize_fireworks_chat_reasoning(&mut body, backend)?;
+             normalize_fireworks_chat_tool_schemas(&mut body, backend);
+             ensure_openai_stream_usage(&mut body);
++        } else if matches!(backend, Backend::OpenAiResponses(_)) {
++            normalize_fireworks_responses_tool_schemas(&mut body, backend);
+         }
+         let streaming = endpoint.allows_streaming()
+             && body.get("stream").and_then(Value::as_bool).unwrap_or(false);
+@@ -961,7 +963,7 @@
+ // Fireworks accepts historical thinking as `reasoning_content`, while the generic
+ // Chat encoder emits `reasoning`. Preserve the text on tool continuations without
+ // changing other providers' representations or discarding opaque reasoning.
+-fn is_fireworks_chat(body: &Value, backend: &Backend) -> bool {
++fn is_fireworks(body: &Value, backend: &Backend) -> bool {
+     let fireworks_model = body
+         .get("model")
+         .and_then(Value::as_str)
+@@ -973,7 +975,7 @@
+ }
+ 
+ fn normalize_fireworks_chat_reasoning(body: &mut Value, backend: &Backend) -> Result<()> {
+-    if !is_fireworks_chat(body, backend) {
++    if !is_fireworks(body, backend) {
+         return Ok(());
+     }
+     let Some(messages) = body.get_mut("messages").and_then(Value::as_array_mut) else {
+@@ -1018,7 +1020,7 @@
+ }
+ 
+ fn normalize_fireworks_chat_tool_schemas(body: &mut Value, backend: &Backend) {
+-    if !is_fireworks_chat(body, backend) {
++    if !is_fireworks(body, backend) {
+         return;
+     }
+     if let Some(tools) = body.get_mut("tools").and_then(Value::as_array_mut) {
+@@ -1032,6 +1034,23 @@
+         for function in functions {
+             if let Some(schema) = function.get_mut("parameters") {
+                 normalize_fireworks_schema(schema);
++            }
++        }
++    }
++}
++
++// Responses has flat function definitions. Only adjust their parameter
++// schemas, leaving hosted tools, text.format and replayed input untouched.
++fn normalize_fireworks_responses_tool_schemas(body: &mut Value, backend: &Backend) {
++    if !is_fireworks(body, backend) {
++        return;
++    }
++    if let Some(tools) = body.get_mut("tools").and_then(Value::as_array_mut) {
++        for tool in tools {
++            if tool.get("type").and_then(Value::as_str) == Some("function") {
++                if let Some(schema) = tool.get_mut("parameters") {
++                    normalize_fireworks_schema(schema);
++                }
+             }
+         }
+     }
+@@ -1700,6 +1719,35 @@
+     }
+ 
+     #[test]
++    fn fireworks_responses_only_types_function_parameters() {
++        let schema = json!({"not": {"type": "null"}, "minLength": 1});
++        for (url, model, fireworks) in [
++            ("https://api.fireworks.ai/inference/v1", "custom", true),
++            ("http://localhost/v1", "accounts/fireworks/models/test", true),
++            ("https://example.com/v1", "custom", false),
++        ] {
++            let backend = Backend::OpenAiResponses(config(url));
++            let mut body = json!({
++                "model": model,
++                "tools": [
++                    {"type": "custom", "parameters": schema},
++                    {"type": "function", "name": "lookup", "parameters": schema, "strict": false},
++                    {"type": "function", "name": "noop"}
++                ],
++                "text": {"format": {"type": "json_schema", "schema": schema}},
++                "input": [{"type": "function_call_output", "call_id": "test", "output": schema}]
++            });
++            let mut expected = body.clone();
++            if fireworks {
++                expected["tools"][1]["parameters"]["type"] =
++                    json!(["string", "number", "boolean", "object", "array"]);
++            }
++            normalize_fireworks_responses_tool_schemas(&mut body, &backend);
++            assert_eq!(body, expected);
++        }
++    }
++
++    #[test]
+     fn fireworks_chat_reasoning_preserves_text_for_host_and_model_detection() {
+         for (url, model) in [
+             (

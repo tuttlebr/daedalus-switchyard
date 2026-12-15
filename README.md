@@ -214,6 +214,15 @@ explicit conversation history, including on the local Inkling route. Visible
 answers, tool arguments, results and call IDs stay in order. Each new pass uses
 the selected reasoning effort and can return fresh reasoning to the caller.
 
+Clients can send `model: "daedalus"` to `/v1/responses` for automatic routing.
+The decision service selects the tier. Switchyard then prepares the request
+for that provider. For Fireworks, the gateway makes the allowed JSON types
+explicit on non-null presence checks and required-only branches in function
+parameters. It keeps the original constraints, including exclusions. The
+outgoing schema lives at `tools[].parameters` for Responses and
+`tools[].function.parameters` for Chat. This conversion leaves the response
+format, tool results and other providers' schemas alone.
+
 Native OpenAI (`api.openai.com`) and Anthropic Messages keep reasoning paired
 with tool calls. Native Responses also keeps reasoning paired with a stored
 assistant message ID on endpoints requiring replay. For a compatible endpoint

@@ -95,12 +95,13 @@ class StreamContractTest(unittest.TestCase):
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 if self.path.endswith("/systemone"):
+                    choice = state.get("choice", "low")
                     content_type, raw = "application/json", json.dumps({
                         "model": classifier.get("baseten", {}).get("response_model", body["model"]),
                         "answers": {"effort": {
-                            "type": "choice", "choice": "low", "confidence": 1.0,
+                            "type": "choice", "choice": choice, "confidence": 1.0,
                             "probabilities": {
-                                name: float(name == "low")
+                                name: float(name == choice)
                                 for name in (*choices, "uncertain")
                             },
                         }},
@@ -317,15 +318,64 @@ class StreamContractTest(unittest.TestCase):
                     self.assertNotIn("reasoning", body)
                     self.assertIs(body["stream"], True)
 
+    def test_fireworks_responses_types_function_schemas_after_routing(self):
+        presence = {"not": {"type": "null"}, "minLength": 1, "pattern": r"\S",
+                    "minItems": 1, "minProperties": 1}
+        # Match the Agent's single-query or batch-query tool contract.
+        parameters = {
+            "type": "object",
+            "properties": {
+                "key": {"type": "string"},
+                "keys": {"anyOf": [{"type": "array", "items": {"type": "string"}},
+                                   {"type": "null"}]},
+            },
+            "oneOf": [
+                {"required": ["key"], "properties": {"key": presence, "keys": False}},
+                {"required": ["keys"], "properties": {"keys": presence, "key": False}},
+            ],
+            "additionalProperties": False,
+        }
+        definition = {"name": "lookup", "parameters": parameters, "strict": False}
+        expected = json.loads(json.dumps(parameters))
+        non_null = ["string", "number", "boolean", "object", "array"]
+        for branch, key in zip(expected["oneOf"], ("key", "keys")):
+            branch["properties"][key]["type"] = non_null
+        for provider in ("fireworks", "openai"):
+            with self.gateway(ROOT / f"routes_{provider}.toml") as (call, state, config):
+                state["choice"] = "high"
+                for model in ("daedalus", "daedalus/high"):
+                    for inbound in ("responses", "chat"):
+                        with self.subTest(provider=provider, model=model, inbound=inbound):
+                            tool = {"type": "function"}
+                            if inbound == "responses":
+                                tool.update(definition)
+                            else:
+                                tool["function"] = definition
+                            _, raw = call(model, inbound, True, tools=[tool], tool_choice="auto")
+                            self.assertIn("response.completed" if inbound == "responses" else "[DONE]", raw)
+                            [(endpoint, body)] = state["captured"]
+                            self.assertEqual(endpoint, "/v1/responses")
+                            self.assertEqual(body["model"], config["targets"]["high"]["model"])
+                            self.assertEqual(body["reasoning"], config["targets"]["high"]["extra_body"]["reasoning"])
+                            [sent] = body["tools"]
+                            self.assertEqual(sent["name"], "lookup")
+                            self.assertEqual(sent["parameters"],
+                                             expected if provider == "fireworks" else parameters)
+
     def test_fallback_applies_its_own_replay_policy(self):
         config = tomllib.loads(compose_source(ROOT / "routes_blended.toml"))
         config["routes"]["stage"]["classifier"]["classify_trigger"] = "every_request"
-        config["llm_clients"]["baseten"]["max_retries"] = 0
-        config["llm_clients"]["openai"].update(
-            base_url="http://strict-provider.invalid/v1", requires_reasoning_replay=True
-        )
-        config["targets"]["low"].update(model="optional-provider", llm_client="baseten")
-        config["targets"]["high"].update(model="strict-provider", llm_client="openai")
+        # The blended profile's provider inventory is operator-configurable.
+        config["llm_clients"]["optional"] = {
+            "format": "openai_responses", "base_url": "http://optional-provider.invalid/v1",
+            "max_retries": 0,
+        }
+        config["llm_clients"]["strict"] = {
+            "format": "openai_responses", "base_url": "http://strict-provider.invalid/v1",
+            "requires_reasoning_replay": True,
+        }
+        config["targets"]["low"].update(model="optional-provider", llm_client="optional")
+        config["targets"]["high"].update(model="strict-provider", llm_client="strict")
         reasoning = {"type": "reasoning", "id": "rs_call", "summary": [], "encrypted_content": "opaque"}
         with tempfile.TemporaryDirectory() as directory:
             routes = Path(directory) / "routes.toml"
