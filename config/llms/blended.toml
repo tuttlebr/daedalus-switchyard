@@ -2,6 +2,11 @@
 format = "openai_responses"
 base_url = "http://mx-inkling-2-mini-l40s-tp2-frontend.daedalus-dynamo.svc.cluster.local:8000/v1"
 
+[llm_clients.together]
+format = "openai_chat"
+base_url = "https://api.together.ai/v1"
+api_key_env = "TOGETHER_API_KEY"
+
 [llm_clients.baseten]
 format = "openai_responses"
 base_url = "https://inference.baseten.co/v1"
@@ -16,20 +21,21 @@ extra_body = { stream = true }
 
 [targets.high]
 id = "high"
-model = "meta-models/muse-spark-open"
-llm_client = "baseten"
-extra_body = { stream = true, reasoning = { effort = "high" } }
+model = "thinkingmachines/Inkling-2-Small"
+llm_client = "together"
+serving_context_tokens = 524288
+# extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "max" } }
 
 [targets.low]
 id = "low"
 model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
-extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "xhigh" } }
+# extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
 
 [targets.instant]
 id = "instant"
 model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
-extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "xhigh" } }
+# extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
