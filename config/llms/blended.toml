@@ -1,55 +1,41 @@
-[llm_clients.openai]
+[llm_clients.local]
 format = "openai_responses"
-base_url = "https://api.openai.com/v1"
-api_key_env = "OPENAI_API_KEY"
+base_url = "http://mx-inkling-2-mini-l40s-tp2-frontend.daedalus-dynamo.svc.cluster.local:8000/v1"
 
 [llm_clients.baseten]
 format = "openai_responses"
 base_url = "https://inference.baseten.co/v1"
 api_key_env = "BASETEN_API_KEY"
-# extra_headers = { x-session-affinity = "${GLOBAL_SESSION_ID}" }
+extra_headers = { x-session-affinity = "${GLOBAL_SESSION_ID}" }
 
 [llm_clients.fireworks]
 format = "openai_responses"
 base_url = "https://api.fireworks.ai/inference/v1"
 api_key_env = "FIREWORKS_API_KEY"
-# extra_headers = { x-multi-turn-session-id = "${GLOBAL_SESSION_ID}", x-session-affinity = "${GLOBAL_SESSION_ID}" }
-
-[llm_clients.nebius]
-format = "openai_responses"
-base_url = "https://api.tokenfactory.us-north1.nebius.com/v1"
-api_key_env = "NEBIUS_API_KEY"
-
-[llm_clients.together]
-format = "openai_chat"
-base_url = "https://api.together.ai/v1"
-api_key_env = "TOGETHER_API_KEY"
-
-[llm_clients.openrouter]
-format = "openai_responses"
-base_url = "https://openrouter.ai/api/v1"
-api_key_env = "OPENROUTER_API_KEY"
+extra_headers = { x-multi-turn-session-id = "${GLOBAL_SESSION_ID}", x-session-affinity = "${GLOBAL_SESSION_ID}" }
 
 [targets.max]
 id = "max"
-model = "gpt-6.3-astra"
-llm_client = "openai"
-extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "max" }, store = false }
+model = "meta-models/muse-spark-open"
+llm_client = "baseten"
+extra_body = { stream = true }
 
 [targets.high]
 id = "high"
 model = "accounts/fireworks/models/inkling-2-small"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "xhigh" } }
+extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
 
 [targets.low]
 id = "low"
-model = "accounts/fireworks/models/inkling-2-mini"
-llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "low" } }
+model = "thinkingmachines/Inkling-2-Mini"
+llm_client = "local"
+serving_context_tokens = 524288
+extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "xhigh" } }
 
 [targets.instant]
 id = "instant"
-model = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"
-llm_client = "baseten"
-extra_body = { stream = true }
+model = "thinkingmachines/Inkling-2-Mini"
+llm_client = "local"
+serving_context_tokens = 524288
+extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "minimal" } }

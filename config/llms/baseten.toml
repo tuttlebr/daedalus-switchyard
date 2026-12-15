@@ -21,14 +21,14 @@ model = "meta-models/muse-spark-open"
 llm_client = "baseten"
 extra_body = { stream = true, reasoning = { effort = "high" } }
 
-# Leave thinking off for lightweight tasks. Even minimal effort selects
-# high on Baseten's Nemotron endpoint.
+# Let Beam choose its default reasoning behavior.
 [targets.low]
 id = "low"
-model = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"
+model = "reflection/Beam-1.0"
 llm_client = "baseten"
 extra_body = { stream = true }
 
+# Omit reasoning effort on Nemotron. Even minimal selects high.
 [targets.instant]
 id = "instant"
 model = "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B"
