@@ -8,12 +8,6 @@ base_url = "https://inference.baseten.co/v1"
 api_key_env = "BASETEN_API_KEY"
 extra_headers = { x-session-affinity = "${GLOBAL_SESSION_ID}" }
 
-[llm_clients.fireworks]
-format = "openai_responses"
-base_url = "https://api.fireworks.ai/inference/v1"
-api_key_env = "FIREWORKS_API_KEY"
-extra_headers = { x-multi-turn-session-id = "${GLOBAL_SESSION_ID}", x-session-affinity = "${GLOBAL_SESSION_ID}" }
-
 [targets.max]
 id = "max"
 model = "meta-models/muse-spark-open"
@@ -22,9 +16,9 @@ extra_body = { stream = true }
 
 [targets.high]
 id = "high"
-model = "accounts/fireworks/models/inkling-2-small"
-llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+model = "meta-models/muse-spark-open"
+llm_client = "baseten"
+extra_body = { stream = true, reasoning = { effort = "high" } }
 
 [targets.low]
 id = "low"
@@ -35,7 +29,7 @@ extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "xhigh
 
 [targets.instant]
 id = "instant"
-model = "thinkingmachines/Inkling-2-Mini"
+model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
-extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "minimal" } }
+extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "xhigh" } }

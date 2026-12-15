@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.list_api_key_envs import api_key_environment_names
 from scripts.render_routes import dumps, load_config
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,19 @@ def providers():
 
 
 class ProviderRoutesTest(unittest.TestCase):
+    def test_blended_uses_baseten_for_hosted_targets_only(self):
+        path = ROOT / "routes_blended.toml"
+        blended = load_config(path)
+        baseten = load_config(ROOT / "routes_baseten.toml")
+        self.assertEqual(api_key_environment_names(path), ["BASETEN_API_KEY"])
+        self.assertEqual(set(blended["llm_clients"]), {"baseten", "local"})
+        self.assertEqual(blended["llm_clients"]["baseten"], baseten["llm_clients"]["baseten"])
+        for tier in ("max", "high"):
+            self.assertEqual(blended["targets"][tier], baseten["targets"][tier])
+        for tier in ("low", "instant"):
+            self.assertEqual(blended["targets"][tier]["llm_client"], "local")
+        self.assertEqual(blended["routes"]["stage"]["default_target"], "high")
+
     def test_all_aliases_choices_fallbacks_and_clients_resolve(self):
         for name, config in providers():
             with self.subTest(provider=name):

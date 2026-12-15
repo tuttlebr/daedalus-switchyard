@@ -118,13 +118,13 @@ and four public aliases. A profile can override individual settings with a
 local table such as `[routes.stage.classifier.choices.low]`. Remove a local
 override to inherit the shared value again.
 
-`routes_blended.toml` selects `config/llms/blended.toml`, which defines clients
-for multiple providers and assigns a client to each target. The classifier chooses among the same four task categories. The automatic route
-falls back to its configured `default_target`. Other providers in the profile
-do not provide general failover. API-key discovery
-includes every declared client, even a client not currently used by a target,
-so supply its credentials or deliberately remove that unused declaration in
-your own profile. Inspect the composed file for current models and settings.
+`routes_blended.toml` sends `high` and `max` to Muse Spark Open on Baseten.
+`high` requests high reasoning effort and `max` uses the model default.
+`low` and `instant` use the local Dynamo frontend. The automatic route
+falls back to `high`. If that target stalls, the gateway has no further
+fallback. The [blended profile](config/llms/blended.toml) requires
+`BASETEN_API_KEY` and the shared affinity setting. API-key discovery checks
+every declared client, including any client left unused by a custom profile.
 
 `routes_local.toml` sends all four generation targets to Inkling 2 Mini through
 the Dynamo frontend in the `daedalus-dynamo` namespace. It uses OpenAI Chat
