@@ -20,15 +20,15 @@ def providers():
 
 
 class ProviderRoutesTest(unittest.TestCase):
-    def test_blended_uses_baseten_for_hosted_targets_only(self):
+    def test_blended_keeps_routine_work_local_and_resolves_hosted_credentials(self):
         path = ROOT / "routes_blended.toml"
         blended = load_config(path)
-        baseten = load_config(ROOT / "routes_baseten.toml")
-        self.assertEqual(api_key_environment_names(path), ["BASETEN_API_KEY"])
-        self.assertEqual(set(blended["llm_clients"]), {"baseten", "local"})
-        self.assertEqual(blended["llm_clients"]["baseten"], baseten["llm_clients"]["baseten"])
+        clients = blended["llm_clients"]
+        keys = api_key_environment_names(path)
+        self.assertNotIn("api_key_env", clients["local"])
         for tier in ("max", "high"):
-            self.assertEqual(blended["targets"][tier], baseten["targets"][tier])
+            client = clients[blended["targets"][tier]["llm_client"]]
+            self.assertIn(client["api_key_env"], keys)
         for tier in ("low", "instant"):
             self.assertEqual(blended["targets"][tier]["llm_client"], "local")
         self.assertEqual(blended["routes"]["stage"]["default_target"], "high")

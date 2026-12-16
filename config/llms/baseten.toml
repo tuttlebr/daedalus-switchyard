@@ -13,7 +13,7 @@ extra_headers = { x-session-affinity = "${GLOBAL_SESSION_ID}" }
 id = "max"
 model = "meta-models/muse-spark-open"
 llm_client = "baseten"
-extra_body = { stream = true }
+extra_body = { stream = true, reasoning = { effort = "max" } }
 
 [targets.high]
 id = "high"

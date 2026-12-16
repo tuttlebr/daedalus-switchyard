@@ -15,27 +15,26 @@ extra_headers = { x-session-affinity = "${GLOBAL_SESSION_ID}" }
 
 [targets.max]
 id = "max"
-model = "meta-models/muse-spark-open"
-llm_client = "baseten"
-extra_body = { stream = true }
+model = "thinkingmachines/Inkling-2-Small"
+llm_client = "together"
+extra_body = { stream = true, reasoning = { effort = "max" } }
 
 [targets.high]
 id = "high"
 model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
-serving_context_tokens = 524288
-# extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "max" } }
+extra_body = { stream = true, reasoning = { effort = "high" } }
 
 [targets.low]
 id = "low"
 model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
-# extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
+extra_body = { stream = true }
 
 [targets.instant]
 id = "instant"
 model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
-# extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
+extra_body = { stream = true }
