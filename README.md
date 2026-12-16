@@ -118,13 +118,12 @@ and four public aliases. A profile can override individual settings with a
 local table such as `[routes.stage.classifier.choices.low]`. Remove a local
 override to inherit the shared value again.
 
-`routes_blended.toml` sends `high` and `max` to Muse Spark Open on Baseten.
-`high` requests high reasoning effort and `max` uses the model default.
-`low` and `instant` use the local Dynamo frontend. The automatic route
-falls back to `high`. If that target stalls, the gateway has no further
-fallback. The [blended profile](config/llms/blended.toml) requires
-`BASETEN_API_KEY` and the shared affinity setting. API-key discovery checks
-every declared client, including any client left unused by a custom profile.
+The [blended profile](config/llms/blended.toml) uses the local Dynamo
+frontend for `low` and `instant`. Check the `llm_client`, `model` and
+`extra_body` of each hosted target before comparing `high` with `max`.
+The automatic route falls back to `high`. If that target stalls, the gateway
+has no further fallback. API-key discovery checks every declared client,
+including clients left unused by a custom profile.
 
 `routes_local.toml` sends all four generation targets to Inkling 2 Mini through
 the Dynamo frontend in the `daedalus-dynamo` namespace. It uses OpenAI Chat
@@ -169,10 +168,15 @@ Automatic `daedalus` routing selects one of four categories for the whole task.
 
 | Category | Work requirements |
 | --- | --- |
-| `instant` | Greetings, acknowledgments and literal repetition |
-| `low` | Mechanical retrieval, transformations and predictable tool steps |
-| `high` | Explanation, synthesis, implementation, research, debugging and deep analysis |
+| `instant` | Greetings, repetition and obvious facts that need no tools or verification |
+| `low` | Routine queries and tool sequences, straightforward summaries, short explanations, rewrites and small tested edits |
+| `high` | Conflicting evidence, interdependent constraints, complex implementation, investigation and correspondence drafted from notes |
 | `max` | Exceptional reasoning or concrete high-impact decisions |
+
+Choose the least expensive tier that can finish the hardest part of the task.
+For example, listing meetings in time order usually fits `low`. Resolving
+conflicts across calendars and project deadlines calls for `high`. A local
+`low` target may take longer than a hosted model.
 
 Categories are distinct from explicit aliases and provider-native effort values.
 The shipped agent exposes `max`, `high`, `low` and `instant`. A provider may retain
@@ -364,8 +368,10 @@ and 120 seconds per route. A pass needs completed, nonempty text; it is not a
 quality benchmark. `TEST_TIMEOUT` and `TEST_MAX_OUTPUT_TOKENS` bound each request.
 Without `TEST_BASE_URL`, the harness temporarily port-forwards the selected
 context's `daedalus/service/switchyard:4000`. `TEST_NAMESPACE` and `TEST_SERVICE`
-override that destination. The judge probe checks question/score contracts,
-not answering correctness. Neither probe deploys or verifies loaded/source parity.
+override that destination. The judge probe checks the question and score
+contracts. Add [`--check-policy`](docs/standalone-decision-routing.md#check-a-routing-change)
+to compare the decisions with the shared rubric. Verify answer quality
+separately through the Agent. Neither probe deploys or verifies loaded/source parity.
 
 ## Repository layout
 

@@ -96,14 +96,14 @@ class StreamContractTest(unittest.TestCase):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 if self.path.endswith("/systemone"):
                     choice = state.get("choice", "low")
+                    scores = state.get("scores") or {
+                        name: float(name == choice) for name in (*choices, "uncertain")
+                    }
                     content_type, raw = "application/json", json.dumps({
                         "model": classifier.get("baseten", {}).get("response_model", body["model"]),
                         "answers": {"effort": {
-                            "type": "choice", "choice": choice, "confidence": 1.0,
-                            "probabilities": {
-                                name: float(name == choice)
-                                for name in (*choices, "uncertain")
-                            },
+                            "type": "choice", "choice": choice, "confidence": scores[choice],
+                            "probabilities": scores,
                         }},
                         "usage": {"input_tokens": 1, "output_tokens": int("baseten" in classifier)},
                     })
@@ -205,6 +205,7 @@ class StreamContractTest(unittest.TestCase):
                             headers={"Content-Type": "application/json"},
                         )
                         with opener.open(request, timeout=10) as response:
+                            state["target"] = response.headers.get("x-model-router-selected-model")
                             return (response.headers.get("Content-Type", ""),
                                     response.read().decode())
 
@@ -216,6 +217,18 @@ class StreamContractTest(unittest.TestCase):
             upstream.shutdown()
             upstream.server_close()
             thread.join(timeout=5)
+
+    def test_shared_policy_accepts_a_winning_max_at_half_and_falls_back_below(self):
+        with self.gateway(ROOT / "routes_blended.toml") as (call, state, _):
+            state["choice"] = "max"
+            for score, expected in ((0.546, "max"), (0.50, "max"), (0.49, "high")):
+                with self.subTest(score=score):
+                    state["scores"] = {
+                        "max": score, "high": 0.9 - score, "low": 0.08,
+                        "instant": 0.01, "uncertain": 0.01,
+                    }
+                    call("daedalus", "responses", True)
+                    self.assertEqual(state["target"], expected)
 
     def test_every_route_requires_streaming_for_true_false_and_omitted(self):
         exercised = 0

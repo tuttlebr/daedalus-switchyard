@@ -34,6 +34,22 @@ def verdict():
 
 
 class ProbeSchemaTest(unittest.TestCase):
+    def test_policy_checks_winner_and_acceptance_even_when_fallback_is_high(self):
+        self.assertEqual(probe.CASES.keys(), probe.POLICY_EXPECTATIONS.keys())
+        rows = {
+            case: {"case": case, "choice": level, "accepted": level != "uncertain"}
+            for case, level in probe.POLICY_EXPECTATIONS.items()
+        }
+        self.assertEqual(probe.policy_misses(list(rows.values())), {})
+        rows["short_summary"].update(choice="high")
+        rows["operations"].update(accepted=False)
+        rows["hard_debugging"].update(choice="uncertain", accepted=False)
+        self.assertEqual(probe.policy_misses(list(rows.values())), {
+            "short_summary": "low", "operations": "max", "hard_debugging": "high",
+        })
+        with self.assertRaises(ValueError):
+            probe.policy_misses(list(rows.values())[1:])
+
     def test_probe_cli_reads_standalone_default_target(self):
         for path in sorted(ROOT.glob("routes_*.toml")):
             with self.subTest(profile=path.name), patch("sys.argv", ["probe", str(path)]), patch.object(probe, "probe", return_value=[]) as run:

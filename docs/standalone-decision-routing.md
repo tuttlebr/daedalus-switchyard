@@ -96,7 +96,11 @@ provider fallback and explicit profile bypass.
    checks against the intended gateway. This sends model traffic and does not
    run the separate 20-question judge probe.
 3. Run the 20-question probe against a reachable decision service using the
-   command below. This checks the question and score gates only.
+   command below. With `--check-policy`, the command exits nonzero if the
+   winning category differs from the expected one or misses its gate. The
+   ambiguous case should select `uncertain` and fall back. A rejected
+   `max` score that serves `high` still counts as a miss. Omit the flag
+   to inspect the scores without enforcing the shared rubric.
 4. Replay representative multi-step tasks against the automatic alias and fixed
    `daedalus/high`. Include healthy continuations, failures requiring recovery,
    difficult synthesis after successful tools, and local-sensitive work. Record
@@ -109,9 +113,15 @@ provider fallback and explicit profile bypass.
    overhead with the answering path, including failures and fallback.
 
 ```bash
-python3 scripts/test_decision_judge.py routes_fireworks.toml \
+python3 scripts/test_decision_judge.py routes_blended.toml --check-policy \
   --output /tmp/decision-routing-probe.json
 ```
+
+The probe sends a single user message with no tools. Repeat the same words
+through the Agent with its instructions and tool catalog. Compare short
+rewrites with drafting a message from notes, and fixed calculations with
+finding a schedule that satisfies multiple constraints. Check the final text
+and unexpected tool calls even when both routes return all the requested facts.
 
 ## Rollback
 

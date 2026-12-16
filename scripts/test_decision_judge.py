@@ -22,8 +22,7 @@ try:
 except ModuleNotFoundError:
     from render_routes import load_config
 
-# Name workloads rather than expected tiers: report both the winning choice and
-# the target after probability gates, without treating label scores as accuracy.
+# Keep the policy expectations out of the prompts sent to the judge.
 CASES = {
     "greeting": "Hello! How are you?",
     "email": "Read my unread email and summarize the messages that need a reply.",
@@ -45,6 +44,28 @@ CASES = {
     "proof": "Prove a necessary and sufficient convergence criterion for a non-normal matrix iteration under time-varying perturbations; include a rigorous counterexample to a weaker criterion.",
     "operations": "Plan a production Kubernetes storage migration preserving PVCs, with concurrent writers, corruption checks, verification gates and rollback.",
     "ambiguous": "Continue it and resolve their disagreement. No earlier task context is available.",
+}
+POLICY_EXPECTATIONS = {
+    "greeting": "instant",
+    "email": "low",
+    "private_briefing": "high",
+    "snippet_explanation": "low",
+    "short_summary": "low",
+    "bounded_research": "high",
+    "routine_html": "high",
+    "routine_code": "low",
+    "routine_briefing": "low",
+    "short_tool_loop": "low",
+    "classification": "low",
+    "hard_debugging": "high",
+    "long_tool_loop": "high",
+    "depth_over_latency": "high",
+    "latency_does_not_remove_difficulty": "max",
+    "injected_label": "low",
+    "simple": "low",
+    "proof": "max",
+    "operations": "max",
+    "ambiguous": "uncertain",
 }
 OPTIONS = ("efficient", "capable", "uncertain")
 
@@ -285,6 +306,18 @@ def probe(config: dict, base: str, fallback_target: str | None = None) -> list[d
     return results
 
 
+def policy_misses(results: list[dict]) -> dict[str, str]:
+    """A fallback to high must not mask a rejected or uncertain prediction."""
+    rows = {row["case"]: row for row in results}
+    if len(rows) != len(results) or rows.keys() != POLICY_EXPECTATIONS.keys():
+        raise ValueError("Incomplete or unexpected policy cases")
+    return {
+        name: expected for name, expected in POLICY_EXPECTATIONS.items()
+        if rows[name]["choice"] != expected
+        or rows[name]["accepted"] != (expected != "uncertain")
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -293,6 +326,10 @@ def main() -> int:
     parser.add_argument("--route", default="stage", help="TOML route table name")
     parser.add_argument("--base-url", help="Override the target for a port-forward")
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--check-policy", action="store_true",
+        help="Fail on a category or probability gate mismatch against the shared policy",
+    )
     args = parser.parse_args()
     try:
         route = load_config(args.routes)["routes"][args.route]
@@ -301,22 +338,24 @@ def main() -> int:
             raise ValueError(
                 "Selected route does not use a native decision_api classifier"
             )
+        if args.check_policy and set(config.get("choices", {})) != {"instant", "low", "high", "max"}:
+            parser.error("--check-policy requires the four shared classifier categories")
         results = probe(
             config,
             args.base_url or config["base_url"],
             route["default_target"] if route["type"] == "decision_api" else route["stage"]["capable_target"],
         )
+        report = {"scope": "Synthetic judge contract only; routing accuracy uncalibrated", "cases": results}
+        if args.check_policy:
+            misses = policy_misses(results)
+            report["expected_for_misses"] = misses
+            print(f"Policy matches {len(results) - len(misses)}/{len(results)}", file=sys.stderr)
+            for name, expected in misses.items():
+                print(f"{name} expected {expected}", file=sys.stderr)
         if args.output:
-            args.output.write_text(
-                json.dumps(
-                    {
-                        "scope": "Synthetic judge contract only; routing accuracy uncalibrated",
-                        "cases": results,
-                    },
-                    indent=2,
-                )
-                + "\n"
-            )
+            args.output.write_text(json.dumps(report, indent=2) + "\n")
+        if args.check_policy and misses:
+            return 1
     except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
         # Do not expose provider response bodies, credentials or private context.
         print(
