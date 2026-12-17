@@ -16,7 +16,7 @@ extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "max" 
 
 [targets.high]
 id = "high"
-model = "thinkingmachines/Inkling-2-Mini"
+model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
