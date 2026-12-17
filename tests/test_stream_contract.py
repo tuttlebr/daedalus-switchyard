@@ -225,7 +225,7 @@ class StreamContractTest(unittest.TestCase):
                 with self.subTest(score=score):
                     state["scores"] = {
                         "max": score, "high": 0.9 - score, "low": 0.08,
-                        "instant": 0.01, "uncertain": 0.01,
+                        "uncertain": 0.02,
                     }
                     call("daedalus", "responses", True)
                     self.assertEqual(state["target"], expected)
@@ -275,7 +275,7 @@ class StreamContractTest(unittest.TestCase):
             ]},
         }
         for source, target in (("local", "low"), ("together", "high"), ("fireworks", "low"),
-                               ("fireworks", "instant"), ("openai", "low")):
+                               ("fireworks", "high"), ("openai", "low")):
             with self.gateway(ROOT / f"routes_{source}.toml") as (call, state, config):
                 expected = config["targets"][target]["extra_body"]
                 for inbound, fields in histories.items():

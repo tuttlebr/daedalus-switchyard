@@ -22,10 +22,3 @@ id = "low"
 model = "gpt-6.1-terra"
 llm_client = "openai"
 extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "high" }, store = false }
-
-# The instant route keeps reasoning on at low.
-[targets.instant]
-id = "instant"
-model = "gpt-6.1-terra"
-llm_client = "openai"
-extra_body = { stream = true, text = { verbosity = "low" }, reasoning = { summary = "concise", effort = "low" }, store = false }

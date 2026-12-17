@@ -31,10 +31,3 @@ model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true }
-
-[targets.instant]
-id = "instant"
-model = "inkling-codex"
-llm_client = "local"
-serving_context_tokens = 524288
-extra_body = { stream = true }

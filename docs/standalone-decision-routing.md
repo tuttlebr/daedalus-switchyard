@@ -2,8 +2,8 @@
 
 Provider files discovered through `routes_*.toml` use the standalone native
 `decision_api` route for `daedalus`, with `classify_trigger = "user_turn"`.
-The target categories are max, high, low and instant; `default_target`, explicit
-aliases and native provider settings are defined independently in each file.
+The task categories are `low`, `high` and `max`. Each profile can independently
+set `default_target`, explicit aliases and native provider settings.
 Select a provider explicitly for validation, probing and deployment. The `stage`
 table name remains for tooling; no `[routes.stage.stage]` is needed.
 
@@ -56,7 +56,7 @@ The gateway sends each new task to the decision service selected by the route.
 All shipped profiles select [Nemotron](../config/decision/nemotron.toml).
 Switchyard checks the served model ID, reads the current context limit and
 fits the text state to the checkpoint's decision template. The question has
-four effort options and an `uncertain` option. The gateway uses the default
+three effort options and an `uncertain` option. The gateway uses the default
 target for uncertain decisions, rejected scores or classifier failure.
 
 Routing does not provide a local-processing or privacy boundary. Nemotron

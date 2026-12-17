@@ -25,7 +25,7 @@ field. A different local model can be selected using its advertised `/v1/models`
 ID without changing the client URL; update model-specific options accordingly.
 In those profiles the aliases were fixed passthrough routes with no classifier
 or cloud fallback. Today's `routes_local.toml` uses Inkling and the shared
-four-category aliases.
+`daedalus/low`, `daedalus/high` and `daedalus/max` aliases.
 
 In the fixture, the `local` target enables thinking and requests efficient reasoning with
 `chat_template_kwargs = { enable_thinking = true, medium_effort = true }`. The

@@ -57,11 +57,11 @@ Check unsupported fields as well as types/enums and nested constraints. Schema
 acceptance with permissive additional properties is not proof of semantic support;
 absence from an incomplete local schema is not proof of rejection.
 
-Task classifications are `max`, `high`, `low`, and `instant`; public aliases and
-provider-native reasoning values are distinct contracts. Public `none` is retired,
+Task classifications are `low`, `high` and `max`. Public aliases and provider-native
+reasoning values are distinct contracts. Public `none` is retired,
 but a provider-native value named `none` is not thereby invalid. Preserve intentional
-model/effort differences and caller overrides. Do not equate `instant` with disabled
-reasoning or copy one provider's reasoning object to another.
+model/effort differences and caller overrides. Do not infer reasoning settings
+from a category name or copy one provider's reasoning object to another.
 
 ## Guided additions and edits
 
@@ -71,7 +71,7 @@ only unresolved items:
 
 - Provider and intended file; serverless/dedicated endpoint, transport, and exact
   model IDs. Recommend only choices supported by current evidence.
-- Model and provider-native reasoning settings for each of the four task classes;
+- Model and provider-native reasoning settings for each of the three task classes;
   desired quality, latency, or cost tradeoff where it changes that mapping.
 - Needed tools, streaming, structured output, multimodal input, history handling,
   token limits, and other provider options that affect compatibility.

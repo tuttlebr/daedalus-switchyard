@@ -1334,18 +1334,20 @@ class FireworksChatTransportTest(unittest.TestCase):
                 captured.get(timeout=5)
                 self.assertTrue(captured.empty())
 
-    def test_current_four_categories_preserve_explicit_alias_inventory(self):
-        for category in ("instant", "low", "high", "max"):
+    def test_current_categories_preserve_explicit_alias_inventory(self):
+        for category in ("low", "high", "max"):
             with self.subTest(category=category), self.router(
                 composite="standalone", verdict=self.target_verdict(category, standalone=True)
             ) as (url, captured, _config):
                 headers = self.request(url)
                 self.assertEqual(headers["x-model-router-selected-model"], category)
-                path, _, _ = captured.get(timeout=5)
+                path, judge, _ = captured.get(timeout=5)
                 self.assertEqual(path, "/v1/systemone")
+                self.assertEqual(set(judge["questions"]["effort"]["criteria"]),
+                                 {"low", "high", "max", "uncertain"})
                 _, body, _ = captured.get(timeout=5)
                 self.assertEqual(body["reasoning_effort"], _config["targets"][category]["extra_body"]["reasoning_effort"])
-                for removed in ("medium", "xhigh"):
+                for removed in ("instant", "medium", "xhigh"):
                     with self.assertRaises(HTTPError) as error:
                         self.request(url, model="daedalus/" + removed)
                     self.assertIn(error.exception.code, (400, 404))

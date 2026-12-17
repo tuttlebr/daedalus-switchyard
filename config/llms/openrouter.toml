@@ -22,10 +22,3 @@ id = "low"
 model = "openai/gpt-6-luna:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "low" } }
-
-[targets.instant]
-id = "instant"
-model = "meta/muse-ember:nitro"
-llm_client = "openrouter"
-extra_body = { stream = true, reasoning = { enabled = true, effort = "minimal" } }
-# ------------------------------------------------------------------------------

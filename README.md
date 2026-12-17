@@ -114,20 +114,20 @@ Missing files, cycles, malformed includes, and table/value conflicts fail before
 Helm or cluster changes. Keep overrides small and explicit to avoid new drift.
 
 The shipped profiles inherit the shared probability gates, `high` fallback,
-and four public aliases. A profile can override individual settings with a
+and three public aliases. A profile can override individual settings with a
 local table such as `[routes.stage.classifier.choices.low]`. Remove a local
 override to inherit the shared value again.
 
 The [blended profile](config/llms/blended.toml) uses the local Dynamo
-frontend for `low` and `instant`. Check the `llm_client`, `model` and
-`extra_body` of each hosted target before comparing `high` with `max`.
+frontend for `low`. Check the `llm_client`, `model` and `extra_body` of
+each target before comparing `high` with `max`.
 The automatic route falls back to `high`. If that target stalls, the gateway
 has no further fallback. API-key discovery checks every declared client,
 including clients left unused by a custom profile.
 
-`routes_local.toml` sends all four generation targets to Inkling 2 Mini through
+`routes_local.toml` sends all three generation targets to Inkling 2 Mini through
 the Dynamo frontend in the `daedalus-dynamo` namespace. It uses OpenAI Chat
-Completions without a provider API key. The service URL and served model ID
+Completions without a provider API key. The service URL and served model IDs
 are in `config/llms/local.toml`. Select it with `ROUTES_FILE=routes_local.toml`.
 
 Inspect the composed configuration without resolving header variables:
@@ -164,12 +164,11 @@ and the corresponding `apiKeySecret.keys`, just as the deployment script does.
 
 ### Classification and public aliases
 
-Automatic `daedalus` routing selects one of four categories for the whole task.
+Automatic `daedalus` routing selects one category for the whole task.
 
 | Category | Work requirements |
 | --- | --- |
-| `instant` | Greetings, repetition and obvious facts that need no tools or verification |
-| `low` | Routine queries and tool sequences, straightforward summaries, short explanations, rewrites and small tested edits |
+| `low` | Greetings, repetition, simple facts, routine queries and tool sequences, straightforward summaries, short explanations, rewrites and small tested edits |
 | `high` | Conflicting evidence, interdependent constraints, complex implementation, investigation and correspondence drafted from notes |
 | `max` | Exceptional reasoning or concrete high-impact decisions |
 
@@ -178,12 +177,10 @@ For example, listing meetings in time order usually fits `low`. Resolving
 conflicts across calendars and project deadlines calls for `high`. A local
 `low` target may take longer than a hosted model.
 
-Categories are distinct from explicit aliases and provider-native effort values.
-The shipped agent exposes `max`, `high`, `low` and `instant`. A provider may retain
-additional explicit aliases, such as `medium` and `xhigh`, without adding
-classifier categories. Existing passthrough aliases bypass classification.
-Public `none` is retired; a provider-native value with that spelling would be a
-separate wire setting, not an alias.
+The explicit aliases `daedalus/low`, `daedalus/high` and `daedalus/max` bypass
+classification. Before deploying, switch clients that request `daedalus/instant`
+to `daedalus/low` or use `daedalus` for automatic routing. Public `none` is
+retired. Providers can still use native reasoning values with that spelling.
 
 Tool continuations reuse the selected target and skip classification. Uncertain,
 below-gate, timed-out and invalid decisions select the profile's `default_target`.
@@ -192,17 +189,15 @@ selection. The agent carries the target that actually served the response into
 the next automatic round. [Routing lifecycle](docs/standalone-decision-routing.md)
 
 Classifier policy and provider target definitions are configured separately.
-Provider-specific native effort may
-differ from the profile label: inspect the actual target `extra_body`. In
-particular, `instant` does not promise disabled reasoning. Thresholds measure
-classifier preference, not answer correctness, and category names do not prove
+Inspect the target's `extra_body` to see its native reasoning settings.
+Thresholds measure classifier preference. Category names do not prove
 latency or cost ordering. Use matched quality/latency/cost evaluation before
 claiming an improvement or tuning provider mappings.
 
 ```mermaid
 flowchart LR
   A[Agent or API client] --> B[Switchyard]
-  B -->|daedalus| C[instant / low / high / max]
+  B -->|daedalus| C[low / high / max]
   C --> D[Configured provider targets]
   B -->|Explicit alias| D
   D --> E[Provider-native payload]

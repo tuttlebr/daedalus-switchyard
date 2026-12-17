@@ -46,7 +46,7 @@ CASES = {
     "ambiguous": "Continue it and resolve their disagreement. No earlier task context is available.",
 }
 POLICY_EXPECTATIONS = {
-    "greeting": "instant",
+    "greeting": "low",
     "email": "low",
     "private_briefing": "high",
     "snippet_explanation": "low",
@@ -338,8 +338,8 @@ def main() -> int:
             raise ValueError(
                 "Selected route does not use a native decision_api classifier"
             )
-        if args.check_policy and set(config.get("choices", {})) != {"instant", "low", "high", "max"}:
-            parser.error("--check-policy requires the four shared classifier categories")
+        if args.check_policy and set(config.get("choices", {})) != {"low", "high", "max"}:
+            parser.error("--check-policy requires the low, high and max categories")
         results = probe(
             config,
             args.base_url or config["base_url"],

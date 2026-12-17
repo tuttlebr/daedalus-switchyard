@@ -23,9 +23,3 @@ id = "low"
 model = "nvidia/Nemotron-3.5-Super-VL"
 llm_client = "nebius"
 extra_body = { stream = true, reasoning = { effort = "low" } }
-
-[targets.instant]
-id = "instant"
-model = "nvidia/Nemotron-3.5-Super-VL"
-llm_client = "nebius"
-extra_body = { stream = true, reasoning = { effort = "none" } }

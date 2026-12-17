@@ -23,10 +23,3 @@ id = "low"
 model = "accounts/fireworks/models/inkling-2-mini"
 llm_client = "fireworks"
 extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "disabled", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
-
-[targets.instant]
-id = "instant"
-model = "accounts/fireworks/models/inkling-2-mini"
-llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "minimal" }, reasoning_history = "disabled", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
-# ------------------------------------------------------------------------------

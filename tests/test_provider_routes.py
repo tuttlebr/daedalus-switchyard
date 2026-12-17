@@ -9,7 +9,7 @@ from scripts.list_api_key_envs import api_key_environment_names
 from scripts.render_routes import dumps, load_config
 
 ROOT = Path(__file__).resolve().parents[1]
-CATEGORIES = {"instant", "low", "high", "max"}
+CATEGORIES = {"low", "high", "max"}
 
 
 def providers():
@@ -26,32 +26,32 @@ class ProviderRoutesTest(unittest.TestCase):
         clients = blended["llm_clients"]
         keys = api_key_environment_names(path)
         self.assertNotIn("api_key_env", clients["local"])
-        for tier in ("max", "high"):
-            client = clients[blended["targets"][tier]["llm_client"]]
-            self.assertIn(client["api_key_env"], keys)
-        for tier in ("low", "instant"):
-            self.assertEqual(blended["targets"][tier]["llm_client"], "local")
+        self.assertEqual(blended["targets"]["low"]["llm_client"], "local")
+        self.assertNotEqual(blended["targets"]["max"]["llm_client"], "local")
+        for target in blended["targets"].values():
+            if target["llm_client"] != "local":
+                self.assertIn(clients[target["llm_client"]]["api_key_env"], keys)
         self.assertEqual(blended["routes"]["stage"]["default_target"], "high")
 
     def test_all_aliases_choices_fallbacks_and_clients_resolve(self):
         for name, config in providers():
             with self.subTest(provider=name):
                 targets = config["targets"]
-                self.assertEqual(len({t["id"] for t in targets.values()}), len(targets))
+                self.assertEqual(set(targets), CATEGORIES)
                 routes = {r["id"]: r for r in config["routes"].values()}
                 self.assertEqual(len(routes), len(config["routes"]))
-                self.assertTrue({"daedalus"} | {"daedalus/" + t for t in CATEGORIES} <= set(routes))
-                self.assertNotIn("daedalus/none", routes)
-                for target in targets.values():
+                self.assertEqual(set(routes), {"daedalus"} | {"daedalus/" + t for t in CATEGORIES})
+                for level, target in targets.items():
+                    self.assertEqual(target["id"], level)
                     self.assertIn(target["llm_client"], config["llm_clients"])
                     self.assertTrue(target["model"])
-                for route in routes.values():
-                    if route["type"] == "passthrough":
-                        self.assertIn(route["target"], targets)
-                        self.assertNotIn("classifier", route)
+                    alias = routes["daedalus/" + level]
+                    self.assertEqual(alias["type"], "passthrough")
+                    self.assertEqual(alias["target"], level)
+                    self.assertNotIn("classifier", alias)
                 route = routes["daedalus"]
                 self.assertEqual(route["type"], "decision_api")
-                self.assertIn(route["default_target"], targets)
+                self.assertEqual(route["default_target"], "high")
                 classifier = route["classifier"]
                 self.assertEqual(classifier["classify_trigger"], "user_turn")
                 if classifier["base_url"] == "https://inference.baseten.co/v1":
@@ -66,8 +66,8 @@ class ProviderRoutesTest(unittest.TestCase):
                     self.assertEqual(classifier["max_input_tokens"], "auto")
                 self.assertIs(classifier["truncate_input"], True)
                 self.assertEqual(set(classifier["choices"]), CATEGORIES)
-                for choice in classifier["choices"].values():
-                    self.assertIn(choice["target"], targets)
+                for level, choice in classifier["choices"].items():
+                    self.assertEqual(choice["target"], level)
                     self.assertTrue(0 <= choice["min_probability"] <= 1)
 
     def test_groundhog_fragment_selects_the_local_model_without_credentials(self):
@@ -86,7 +86,7 @@ class ProviderRoutesTest(unittest.TestCase):
                 route = config["routes"]["stage"]
                 classifier = route["classifier"]
                 text = classifier["instructions"] + " ".join(c["criteria"] for c in classifier["choices"].values())
-                self.assertIsNone(re.search(r"\b(medium|xhigh)\b", text))
+                self.assertIsNone(re.search(r"\b(instant|medium|xhigh)\b", text, re.I))
                 self.assertIn("= " + route["default_target"], classifier["uncertain_criteria"])
                 for target in config["targets"].values():
                     self.assertNotIn(target["model"], text)

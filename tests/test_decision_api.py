@@ -34,6 +34,16 @@ def verdict():
 
 
 class ProbeSchemaTest(unittest.TestCase):
+    def test_shared_policy_accepts_greetings_as_low(self):
+        self.assertEqual(probe.POLICY_EXPECTATIONS["greeting"], "low")
+        results = [
+            {"case": case, "choice": level, "accepted": level != "uncertain"}
+            for case, level in probe.POLICY_EXPECTATIONS.items()
+        ]
+        argv = ["probe", str(ROOT / "routes_blended.toml"), "--check-policy"]
+        with patch("sys.argv", argv), patch.object(probe, "probe", return_value=results):
+            self.assertEqual(probe.main(), 0)
+
     def test_policy_checks_winner_and_acceptance_even_when_fallback_is_high(self):
         self.assertEqual(probe.CASES.keys(), probe.POLICY_EXPECTATIONS.keys())
         rows = {

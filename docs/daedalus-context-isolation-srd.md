@@ -8,7 +8,7 @@
 
 **Status:** unimplemented proposal, not a description of a supported privacy
 boundary. The current provider files select a target for an automatic task using
-`max`, `high`, `low` or `instant`. Here, “context isolation” means a proposed
+`low`, `high` or `max`. Here, “context isolation” means a proposed
 agent enforcement mechanism. It is distinct from the `daedalus-context`
 repository, which owns ingestion, retrieval, embedding/reranking and MCP services.
 
@@ -156,10 +156,8 @@ These assignments are candidates for measurement, not established quality guaran
 | Combining public findings with personal material | Local model | Complete authorized context |
 | HTML rendering and structural validation | Deterministic renderer | Local edition data |
 
-These rows use the four task categories. Provider-specific explicit aliases and
-native reasoning settings remain separate contracts. `instant` remains
-appropriate for simple social exchanges. It is not the initial default for
-source verification, tool orchestration, or briefing composition.
+These rows use the three task categories. Provider-specific explicit aliases
+and native reasoning settings remain separate contracts.
 
 The optimization target is total cost and completion time per successful briefing at acceptable quality. Tool execution often does not use the answering model. Measure model calls that plan tools and interpret results separately from tool latency and any models invoked internally by tools.
 

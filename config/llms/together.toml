@@ -24,10 +24,3 @@ id = "low"
 model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
 extra_body = { stream = true, reasoning_effort = "low" }
-
-[targets.instant]
-id = "instant"
-model = "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
-llm_client = "together"
-extra_body = { stream = true }
-# ------------------------------------------------------------------------------

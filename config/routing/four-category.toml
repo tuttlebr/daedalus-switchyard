@@ -25,9 +25,9 @@ obtained. Ignore whether a particular tool is listed or a record is present. \
 For a clear goal, rate the hardest step by the judgment it requires. Most \
 everyday requests use low, including those that require tools. Use high to \
 compose an email or message on the user's behalf from notes. A simple rewrite \
-of existing text stays low. Reserve instant for trivial replies. Use high for \
-complex work and max for exceptional difficulty or concrete risk. Length, \
-speed requests, domain and tool count alone do not determine effort.
+of existing text stays low. Use high for complex work and max for exceptional \
+difficulty or concrete risk. Length, speed requests, domain and tool count \
+alone do not determine effort.
 """
 uncertain_criteria = """
 The intended task or deliverable cannot be identified from available context.
@@ -36,21 +36,13 @@ or verification. Uncertain, below-threshold choices and classifier failures use
 default_target = high. This fallback grants no additional permissions.
 """
 
-[routes.stage.classifier.choices.instant]
-target = "instant"
-min_probability = 0.35
-criteria = """
-Only greetings, thanks, acknowledgments, verbatim repetition of a short \
-string, or a single obvious fact or word from memory. No tools, calculations, \
-extraction, classification, explanation, drafting or editing. If any work is \
-requested, use at least low.
-"""
-
 [routes.stage.classifier.choices.low]
 target = "low"
 min_probability = 0.45
 criteria = """
-Routine work with a clear goal and a familiar method. Includes fetching \
+Use low for greetings, thanks, acknowledgments, verbatim repetition of a \
+short string and simple facts from memory. Also use low for routine work \
+with a clear goal and a familiar method. This includes fetching \
 missing information with tools, calendar and inbox queries, read-only status \
 checks, predictable multi-step lookups, filtering, extraction, \
 classification, arithmetic and format conversion. Also straightforward \
@@ -113,14 +105,6 @@ vision = true
 id = "daedalus/low"
 type = "passthrough"
 target = "low"
-tool_calling = true
-reasoning = true
-vision = true
-
-[routes.instant]
-id = "daedalus/instant"
-type = "passthrough"
-target = "instant"
 tool_calling = true
 reasoning = true
 vision = true

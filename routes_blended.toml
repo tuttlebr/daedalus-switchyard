@@ -1,4 +1,4 @@
-# Select the blended targets with the existing classifier and four-category policy.
+# Select the blended targets with the shared classifier and routing policy.
 include = [
   "config/llms/blended.toml",
   "config/decision/nemotron.toml",
