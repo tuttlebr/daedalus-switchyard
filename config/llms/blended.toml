@@ -21,14 +21,14 @@ extra_body = { stream = true }
 
 [targets.high]
 id = "high"
-model = "inkling-codex"
+model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
 
 [targets.low]
 id = "low"
-model = "thinkingmachines/Inkling-2-Mini"
+model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
