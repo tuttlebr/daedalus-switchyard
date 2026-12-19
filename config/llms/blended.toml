@@ -7,21 +7,15 @@ format = "openai_chat"
 base_url = "https://api.together.ai/v1"
 api_key_env = "TOGETHER_API_KEY"
 
-[llm_clients.fireworks]
-format = "openai_responses"
-base_url = "https://api.fireworks.ai/inference/v1"
-api_key_env = "FIREWORKS_API_KEY"
-extra_headers = { x-multi-turn-session-id = "${GLOBAL_SESSION_ID}", x-session-affinity = "${GLOBAL_SESSION_ID}" }
-
 [targets.max]
 id = "max"
 model = "thinkingmachines/Inkling-2-Small"
 llm_client = "together"
-extra_body = { stream = true }
+extra_body = { stream = true, reasoning_effort = "high" }
 
 [targets.high]
 id = "high"
-model = "thinkingmachines/Inkling-2-Mini"
+model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
@@ -31,4 +25,4 @@ id = "low"
 model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
-extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
+extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "low" } }

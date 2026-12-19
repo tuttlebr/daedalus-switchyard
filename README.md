@@ -118,9 +118,11 @@ and three public aliases. A profile can override individual settings with a
 local table such as `[routes.stage.classifier.choices.low]`. Remove a local
 override to inherit the shared value again.
 
-The [blended profile](config/llms/blended.toml) uses the local Dynamo
-frontend for `low`. Check the `llm_client`, `model` and `extra_body` of
-each target before comparing `high` with `max`.
+The [blended profile](config/llms/blended.toml) sends `low` and `high`
+to the local Dynamo Responses endpoint. Both use `inkling-codex` and set
+`chat_template_kwargs.reasoning_effort` to the selected tier. For `max`,
+Switchyard calls Together's Inkling-2-Small through Chat Completions with
+`reasoning_effort` set to `high`.
 The automatic route falls back to `high`. If that target stalls, the gateway
 has no further fallback. API-key discovery checks every declared client,
 including clients left unused by a custom profile.
