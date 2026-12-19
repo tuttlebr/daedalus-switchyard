@@ -86,8 +86,10 @@ independent checks. If gateway code support is required, explain the precise gap
 configuration-edit authorization does not imply an unrelated gateway rewrite.
 
 Edit the owning fragment, preserving comments and formatting. For a new complete
-provider configuration, reuse the existing classifier and routing fragments in its
-entrypoint and ensure all target references resolve. Do not rewrite shared routing
+provider configuration, choose the routing fragment for the intended policy and
+ensure all target references resolve. Only Decision profiles include a classifier.
+Check the stage router's efficient and capable targets separately from explicit
+aliases. Do not rewrite shared routing
 policy merely to add a provider. Recompose every affected entrypoint and inspect
 the effective diff; stale entrypoint overrides can defeat a correct fragment edit.
 

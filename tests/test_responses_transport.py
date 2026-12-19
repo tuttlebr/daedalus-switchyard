@@ -83,7 +83,8 @@ class ResponsesTransportTest(unittest.TestCase):
             environment = os.environ.copy()
             environment.update(dict.fromkeys(api_key_environment_names(path), "synthetic-key"))
             base = f"http://127.0.0.1:{upstream.server_port}/v1"
-            source = source.replace(config["routes"]["stage"]["classifier"]["base_url"], base)
+            if classifier := config["routes"]["stage"].get("classifier"):
+                source = source.replace(classifier["base_url"], base)
             for client in config["llm_clients"].values():
                 source = source.replace(client["base_url"], base)
             with socket.socket() as sock:

@@ -84,7 +84,8 @@ class StreamContractTest(unittest.TestCase):
     def gateway(self, path, *, chat_provider=False):
         state = {"captured": [], "abort": False}
         config = tomllib.loads(compose_source(path))
-        choices = list(config["routes"]["stage"]["classifier"]["choices"])
+        classifier = config["routes"]["stage"].get("classifier", {})
+        choices = list(classifier.get("choices", {}))
 
         class Upstream(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -155,8 +156,8 @@ class StreamContractTest(unittest.TestCase):
                     # The synthetic provider runs on loopback instead of the native host.
                     source = source.replace("[llm_clients.openai]", "[llm_clients.openai]\nrequires_reasoning_replay = true")
                 source = source.replace(client["base_url"], base)
-            classifier = config["routes"]["stage"]["classifier"]
-            source = source.replace(classifier["base_url"], base)
+            if classifier:
+                source = source.replace(classifier["base_url"], base)
             # Affinity placeholders and judge discovery are not under test.
             source = re.sub(r"(?m)^extra_headers = .*\n", "", source)
             source = source.replace('model = "auto"', 'model = "fixture-judge"')
@@ -188,7 +189,7 @@ class StreamContractTest(unittest.TestCase):
                     else:
                         self.fail("Gateway did not become ready")
 
-                    def call(model, inbound, stream, **fields):
+                    def call(model, inbound, stream, *, headers=None, **fields):
                         payload = {"model": model}
                         if stream is not None:
                             payload["stream"] = stream
@@ -202,7 +203,7 @@ class StreamContractTest(unittest.TestCase):
                         state["captured"].clear()
                         request = Request(
                             url + endpoint, data=json.dumps(payload).encode(),
-                            headers={"Content-Type": "application/json"},
+                            headers={"Content-Type": "application/json", **(headers or {})},
                         )
                         with opener.open(request, timeout=10) as response:
                             state["target"] = response.headers.get("x-model-router-selected-model")
@@ -218,8 +219,46 @@ class StreamContractTest(unittest.TestCase):
             upstream.server_close()
             thread.join(timeout=5)
 
+    def test_blended_escalates_after_repeated_timeouts_and_releases_the_session(self):
+        with self.gateway(ROOT / "routes_blended.toml") as (call, state, config):
+            headers = {"x-switchyard-session-id": "one-conversation"}
+
+            def check(history, expected, model="daedalus"):
+                call(model, "responses", True, headers=headers, input=history)
+                self.assertEqual(state["target"], expected)
+                [(endpoint, body)] = state["captured"]
+                target = config["targets"][expected]
+                self.assertEqual(body["model"], target["model"])
+                if expected == "max":
+                    self.assertEqual(endpoint, "/v1/chat/completions")
+                    self.assertEqual(body["reasoning_effort"], "high")
+                else:
+                    self.assertEqual(endpoint, "/v1/responses")
+                    self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"], expected)
+
+            fresh = [{"role": "user", "content": "Check the two results."}]
+            for timeout in (False, True):
+                history = fresh.copy()
+                check(history, "low")
+                for i in range(2):
+                    history.extend([
+                        {"type": "function_call", "name": "llm_sandbox_tool", "call_id": str(i),
+                         "arguments": json.dumps({"operation": "execute", "argv": ["printf", str(i)]})},
+                        {"type": "function_call_output", "call_id": str(i),
+                         "output": ("Exit code: 124\nTimed out: True\nTruncated: False"
+                                    if timeout else "Exit code: 0\nWithin time limit: True\nTruncated: False")},
+                    ])
+                    check(history, "high" if timeout and i == 1 else "low")
+            check(fresh, "low")
+            # A continuation from an older Decision deployment can carry max.
+            headers.update({"x-switchyard-task-id": "legacy", "x-switchyard-previous-target": "max"})
+            check(fresh, "low")
+            check(history, "high")
+            for level in ("low", "high", "max"):
+                check(history, level, "daedalus/" + level)
+
     def test_shared_policy_accepts_a_winning_max_at_half_and_falls_back_below(self):
-        with self.gateway(ROOT / "routes_blended.toml") as (call, state, _):
+        with self.gateway(ROOT / "routes_local.toml") as (call, state, _):
             state["choice"] = "max"
             for score, expected in ((0.546, "max"), (0.50, "max"), (0.49, "high")):
                 with self.subTest(score=score):
@@ -377,7 +416,6 @@ class StreamContractTest(unittest.TestCase):
 
     def test_fallback_applies_its_own_replay_policy(self):
         config = tomllib.loads(compose_source(ROOT / "routes_blended.toml"))
-        config["routes"]["stage"]["classifier"]["classify_trigger"] = "every_request"
         # The blended profile's provider inventory is operator-configurable.
         config["llm_clients"]["optional"] = {
             "format": "openai_responses", "base_url": "http://optional-provider.invalid/v1",

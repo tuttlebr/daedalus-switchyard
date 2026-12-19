@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.check_capabilities import routing_targets
 from scripts.list_api_key_envs import api_key_environment_names
 from scripts.render_routes import dumps, load_config
 
@@ -26,12 +27,26 @@ class ProviderRoutesTest(unittest.TestCase):
         clients = blended["llm_clients"]
         keys = api_key_environment_names(path)
         self.assertNotIn("api_key_env", clients["local"])
-        self.assertEqual(blended["targets"]["low"]["llm_client"], "local")
-        self.assertNotEqual(blended["targets"]["max"]["llm_client"], "local")
+        stage = blended["routes"]["stage"]
+        self.assertEqual(stage["type"], "stage_router")
+        self.assertNotIn("classifier", stage)
+        self.assertNotIn("default_target", stage)
+        self.assertEqual(stage["picker"], "efficient_first")
+        self.assertEqual(stage["confidence_threshold"], 0.5)
+        self.assertEqual(stage["recent_turn_window"], 3)
+        self.assertEqual(stage["capable_hold_turns"], 0)
+        self.assertEqual((stage["efficient_target"], stage["capable_target"]), ("low", "high"))
+        self.assertEqual(routing_targets(stage), {"low", "high"})
+        for level in routing_targets(stage):
+            target = blended["targets"][level]
+            self.assertEqual(target["llm_client"], "local")
+            self.assertEqual(target["model"], "inkling-codex")
+            self.assertEqual(target["extra_body"]["chat_template_kwargs"]["reasoning_effort"], level)
+        self.assertEqual(blended["targets"]["max"]["llm_client"], "together")
         for target in blended["targets"].values():
             if target["llm_client"] != "local":
                 self.assertIn(clients[target["llm_client"]]["api_key_env"], keys)
-        self.assertEqual(blended["routes"]["stage"]["default_target"], "high")
+        self.assertEqual(keys, ["TOGETHER_API_KEY"])
 
     def test_all_aliases_choices_fallbacks_and_clients_resolve(self):
         for name, config in providers():
@@ -50,6 +65,9 @@ class ProviderRoutesTest(unittest.TestCase):
                     self.assertEqual(alias["target"], level)
                     self.assertNotIn("classifier", alias)
                 route = routes["daedalus"]
+                if name == "routes_blended.toml":
+                    self.assertEqual(route["type"], "stage_router")
+                    continue
                 self.assertEqual(route["type"], "decision_api")
                 self.assertEqual(route["default_target"], "high")
                 classifier = route["classifier"]
@@ -84,6 +102,9 @@ class ProviderRoutesTest(unittest.TestCase):
         for name, config in providers():
             with self.subTest(provider=name):
                 route = config["routes"]["stage"]
+                if route["type"] == "stage_router":
+                    self.assertNotIn("classifier", route)
+                    continue
                 classifier = route["classifier"]
                 text = classifier["instructions"] + " ".join(c["criteria"] for c in classifier["choices"].values())
                 self.assertIsNone(re.search(r"\b(instant|medium|xhigh)\b", text, re.I))
@@ -100,11 +121,13 @@ class ProviderRoutesTest(unittest.TestCase):
                     if config["llm_clients"][target["llm_client"]]["format"] == "openai_chat":
                         self.assertNotIn("truncation", target.get("extra_body", {}))
 
-    def test_optional_classifier_credential_is_discovered_for_every_provider(self):
+    def test_optional_classifier_credential_is_discovered_for_every_classifier(self):
         spec = importlib.util.spec_from_file_location("key_envs", ROOT / "scripts/list_api_key_envs.py")
         helper = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(helper)
         for name, config in providers():
+            if "classifier" not in config["routes"]["stage"]:
+                continue
             with self.subTest(provider=name), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "routes.toml"
                 classifier = config["routes"]["stage"]["classifier"]

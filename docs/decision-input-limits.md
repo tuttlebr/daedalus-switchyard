@@ -5,7 +5,8 @@ model receives the complete request and applies its own context limit.
 
 ## Nemotron 3.5 Decision 8B NVFP4
 
-Every bundled provider profile includes [the Nemotron fragment](../config/decision/nemotron.toml).
+Bundled Decision profiles include [the Nemotron fragment](../config/decision/nemotron.toml).
+The [blended stage router](../config/routing/stage.toml) has no classifier input budget.
 
 ```toml
 [routes.stage.classifier]

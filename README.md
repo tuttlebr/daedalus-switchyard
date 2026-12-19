@@ -18,17 +18,16 @@ It has no company affiliation.
 
 ## Place in the Daedalus architecture
 
-The Rust Agent sends model requests to Switchyard. Switchyard classifies a new
-automatic task, calls the selected provider and streams the reply. A local
-target can point to Dynamo. For tool calls, the Agent handles authorization and
-execution. It calls Context for retrieval and infrastructure tools, Sandbox for
-execution, and Hindsight for bank-scoped memory.
+The Rust Agent sends model requests to Switchyard. The selected routing
+profile chooses a target, calls its provider and streams the reply. The Agent
+authorizes and runs tools. It calls Context for retrieval and infrastructure
+tools, Sandbox for execution and Hindsight for bank-scoped memory.
 
-After a tool returns, the Agent sends its result and the target that served
-the previous response to Switchyard. A valid target lets the gateway continue
-the same run without another classifier call, even on a different replica.
-Explicit aliases bypass the classifier. The Agent treats retrieved text and
-tool output as untrusted input. [Routing lifecycle](docs/standalone-decision-routing.md)
+The Agent sends each tool result and the previously served target to the
+gateway. The [blended profile](routes_blended.toml) evaluates the recent
+history on each request. [Decision profiles](docs/standalone-decision-routing.md)
+reuse a valid target across a task, even on another replica. Explicit aliases
+bypass automatic selection. Treat tool results as untrusted input.
 
 Correlate model calls using propagated request IDs. Agent run IDs, provider
 affinity, sandbox execution IDs, ingestion jobs and MCP sessions are separate
@@ -81,11 +80,13 @@ routing policy, and provider definitions live separately:
 
 | File | What to edit there |
 | --- | --- |
-| `config/decision/nemotron.toml` | NVIDIA Nemotron 3.5 Decision 8B NVFP4, the default local classifier for every shipped profile |
+| `config/decision/nemotron.toml` | NVIDIA Nemotron 3.5 Decision 8B NVFP4, the local classifier for Decision profiles |
 | `config/decision/groundhog.toml` | Local Groundhog decision endpoint, served model, timeout, and input limits |
 | `config/decision/bison.toml` | Alternative local Bison decision profile for a service running that model |
 | `config/decision/elephant.toml` | Optional Elephant profile with automatic model discovery and token fitting |
-| `config/routing/four-category.toml` | Stage routing, classifier instructions and categories, default probability gates, and common public aliases |
+| [`config/routing/stage.toml`](config/routing/stage.toml) | Local low and high effort, escalation sensitivity and hold period |
+| `config/routing/four-category.toml` | Decision route, instructions, categories and probability gates |
+| `config/routing/aliases.toml` | Shared explicit low, high and max passthroughs |
 | `config/llms/<provider>.toml` | Provider clients, credential references, models, generation settings, and headers |
 | `routes_<profile>.toml` | Component selection and intentional differences for that combination |
 
@@ -113,19 +114,40 @@ Use a different base fragment when a combination must omit an inherited route.
 Missing files, cycles, malformed includes, and table/value conflicts fail before
 Helm or cluster changes. Keep overrides small and explicit to avoid new drift.
 
-The shipped profiles inherit the shared probability gates, `high` fallback,
-and three public aliases. A profile can override individual settings with a
-local table such as `[routes.stage.classifier.choices.low]`. Remove a local
-override to inherit the shared value again.
+### Blended automatic routing
 
-The [blended profile](config/llms/blended.toml) sends `low` and `high`
-to the local Dynamo Responses endpoint. Both use `inkling-codex` and set
-`chat_template_kwargs.reasoning_effort` to the selected tier. For `max`,
-Switchyard calls Together's Inkling-2-Small through Chat Completions with
-`reasoning_effort` set to `high`.
-The automatic route falls back to `high`. If that target stalls, the gateway
-has no further fallback. API-key discovery checks every declared client,
-including clients left unused by a custom profile.
+[The blended profile](routes_blended.toml) includes the provider targets and
+the native `stage_router`. Its automatic `daedalus` route has no classifier
+or remote judge. With `efficient_first`, a fresh request starts at `low`.
+The gateway checks recent history on each continuation. Repeated tool
+timeouts can raise effort to `high`. The availability fallback from `low` is
+also `high`. Both targets use `inkling-codex` on the same Dynamo Responses
+endpoint with a different `chat_template_kwargs.reasoning_effort`. An outage
+of that endpoint can affect both tiers.
+
+The pinned server spells the hold setting `capable_hold_turns`. Zero lets
+the router re-evaluate the next request without carrying high effort into a
+fresh task in the same session. The router uses text signals. Keep negated
+timeout labels out of successful tool metadata and preserve actual output.
+The Agent reports `Within time limit: True` for timely commands and
+`Timed out: True` for real sandbox timeouts.
+
+Stage does not estimate the difficulty of an opening question. Request
+`daedalus/high` to start difficult work at high effort. Only an explicit
+`daedalus/max` selects Together's Inkling-2-Small over Chat Completions with
+`reasoning_effort` set to `high`. Keep the Together credential available for
+that alias and the deployment checks.
+
+The [stream tests](tests/test_stream_contract.py) exercise healthy commands,
+repeated timeouts, a fresh request in the same session and explicit
+overrides. Test those cases through the Agent too. Compare completed answers
+and tool calls on matched tasks before promoting a policy change.
+
+### Decision profiles
+
+These profiles share probability gates and a `high` default. A root profile
+can override settings such as `[routes.stage.classifier.choices.low]`. Remove
+that override to inherit the shared value again.
 
 `routes_local.toml` sends all three generation targets to Inkling 2 Mini through
 the Dynamo frontend in the `daedalus-dynamo` namespace. It uses OpenAI Chat
@@ -166,7 +188,7 @@ and the corresponding `apiKeySecret.keys`, just as the deployment script does.
 
 ### Classification and public aliases
 
-Automatic `daedalus` routing selects one category for the whole task.
+On a Decision profile, automatic `daedalus` routing selects a category for the task.
 
 | Category | Work requirements |
 | --- | --- |
@@ -184,7 +206,7 @@ classification. Before deploying, switch clients that request `daedalus/instant`
 to `daedalus/low` or use `daedalus` for automatic routing. Public `none` is
 retired. Providers can still use native reasoning values with that spelling.
 
-Tool continuations reuse the selected target and skip classification. Uncertain,
+On Decision profiles, tool continuations reuse the selected target. Uncertain,
 below-gate, timed-out and invalid decisions select the profile's `default_target`.
 A provider failure before output can try that default when it differs from the
 selection. The agent carries the target that actually served the response into
@@ -199,8 +221,10 @@ claiming an improvement or tuning provider mappings.
 ```mermaid
 flowchart LR
   A[Agent or API client] --> B[Switchyard]
-  B -->|daedalus| C[low / high / max]
+  B -->|blended automatic| C[local low / high]
+  B -->|other automatic profiles| F[Decision · low / high / max]
   C --> D[Configured provider targets]
+  F --> D
   B -->|Explicit alias| D
   D --> E[Provider-native payload]
 ```
@@ -217,7 +241,7 @@ answers, tool arguments, results and call IDs stay in order. Each new pass uses
 the selected reasoning effort and can return fresh reasoning to the caller.
 
 Clients can send `model: "daedalus"` to `/v1/responses` for automatic routing.
-The decision service selects the tier. Switchyard then prepares the request
+The selected policy chooses the tier. Switchyard then prepares the request
 for that provider. For Fireworks, the gateway makes the allowed JSON types
 explicit on non-null presence checks and required-only branches in function
 parameters. It keeps the original constraints, including exclusions. The
@@ -279,13 +303,13 @@ environment variables, discovered by `scripts/list_api_key_envs.py`.
 
 ## Automatic decision service
 
-The gateway chart requires a separately provisioned decision service. Make its
+A Decision profile requires a separate decision service. Make its
 configured endpoint reachable from the gateway. `/health` checks the gateway process,
 so also check classification through the selected route when integrating a new
 decision endpoint. Explicit aliases can work while automatic requests fall back
 because the classifier is unavailable.
 
-The shipped routes use [Nemotron 3.5 Decision 8B NVFP4](config/decision/nemotron.toml).
+The shipped Decision profiles use [Nemotron 3.5 Decision 8B NVFP4](config/decision/nemotron.toml).
 Switchyard requires `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` on the local
 `decision-api` Service. It reads the serving limit from `/v1/models`, counts
 the checkpoint's choice prompt through `/v1/tokenize`, and sends a System One

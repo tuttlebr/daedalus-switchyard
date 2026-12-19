@@ -1,0 +1,24 @@
+# Explicit requests bypass automatic routing on every profile.
+[routes.max]
+id = "daedalus/max"
+type = "passthrough"
+target = "max"
+tool_calling = true
+reasoning = true
+vision = true
+
+[routes.high]
+id = "daedalus/high"
+type = "passthrough"
+target = "high"
+tool_calling = true
+reasoning = true
+vision = true
+
+[routes.low]
+id = "daedalus/low"
+type = "passthrough"
+target = "low"
+tool_calling = true
+reasoning = true
+vision = true

@@ -1,7 +1,5 @@
-# Select the blended targets with the shared classifier and routing policy.
 include = [
   "config/llms/blended.toml",
-  "config/decision/nemotron.toml",
-  "config/routing/four-category.toml",
+  "config/routing/stage.toml",
 ]
 schema_version = 1

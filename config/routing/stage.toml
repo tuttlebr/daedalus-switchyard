@@ -1,0 +1,15 @@
+include = ["aliases.toml"]
+
+# Keep automatic generation on local Inkling. Only daedalus/max uses Together.
+[routes.stage]
+id = "daedalus"
+type = "stage_router"
+efficient_target = "low"
+capable_target = "high"
+picker = "efficient_first"
+confidence_threshold = 0.5
+recent_turn_window = 3
+# Re-evaluate every request. The agent reuses a session across user turns.
+capable_hold_turns = 0
+tool_calling = true
+reasoning = true

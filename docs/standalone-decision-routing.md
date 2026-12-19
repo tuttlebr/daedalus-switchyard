@@ -1,6 +1,9 @@
 # Standalone decision routing
 
-Provider files discovered through `routes_*.toml` use the standalone native
+Check the composed `routes_*.toml` profile first. The
+[blended profile](../README.md#blended-automatic-routing) uses Stage, which
+can change effort on each continuation and needs no Decision API.
+The other shipped profiles use the standalone native
 `decision_api` route for `daedalus`, with `classify_trigger = "user_turn"`.
 The task categories are `low`, `high` and `max`. Each profile can independently
 set `default_target`, explicit aliases and native provider settings.
@@ -53,7 +56,7 @@ Caller-supplied reasoning fields override a selected target's defaults through
 a shallow merge; omit those overrides when measuring the configured mapping.
 
 The gateway sends each new task to the decision service selected by the route.
-All shipped profiles select [Nemotron](../config/decision/nemotron.toml).
+The shipped Decision profiles select [Nemotron](../config/decision/nemotron.toml).
 Switchyard checks the served model ID, reads the current context limit and
 fits the text state to the checkpoint's decision template. The question has
 three effort options and an `uncertain` option. The gateway uses the default
@@ -113,7 +116,7 @@ provider fallback and explicit profile bypass.
    overhead with the answering path, including failures and fallback.
 
 ```bash
-python3 scripts/test_decision_judge.py routes_blended.toml --check-policy \
+python3 scripts/test_decision_judge.py routes_local.toml --check-policy \
   --output /tmp/decision-routing-probe.json
 ```
 

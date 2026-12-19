@@ -1,3 +1,5 @@
+include = ["aliases.toml"]
+
 # Shared routing policy and public aliases.
 # Reasoning-level guidance adapted from OpenAI's reasoning best practices:
 # https://developers.openai.com/api/docs/guides/reasoning-best-practices
@@ -83,28 +85,3 @@ normally uses high; choose max when exceptional difficulty or concrete stakes
 require deeper scrutiny. More reasoning does not guarantee correctness or
 replace source checks, tests, expert review or required authorization.
 """
-
-# ------------------------------------------------------------------------------
-[routes.max]
-id = "daedalus/max"
-type = "passthrough"
-target = "max"
-tool_calling = true
-reasoning = true
-vision = true
-
-[routes.high]
-id = "daedalus/high"
-type = "passthrough"
-target = "high"
-tool_calling = true
-reasoning = true
-vision = true
-
-[routes.low]
-id = "daedalus/low"
-type = "passthrough"
-target = "low"
-tool_calling = true
-reasoning = true
-vision = true

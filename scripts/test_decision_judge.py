@@ -333,11 +333,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         route = load_config(args.routes)["routes"][args.route]
-        config = route["classifier"]
+        config = route.get("classifier", {})
         if config.get("type") != "decision_api":
-            raise ValueError(
-                "Selected route does not use a native decision_api classifier"
-            )
+            parser.error("Selected route does not use a native decision_api classifier")
         if args.check_policy and set(config.get("choices", {})) != {"low", "high", "max"}:
             parser.error("--check-policy requires the low, high and max categories")
         results = probe(

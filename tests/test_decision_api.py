@@ -40,7 +40,7 @@ class ProbeSchemaTest(unittest.TestCase):
             {"case": case, "choice": level, "accepted": level != "uncertain"}
             for case, level in probe.POLICY_EXPECTATIONS.items()
         ]
-        argv = ["probe", str(ROOT / "routes_blended.toml"), "--check-policy"]
+        argv = ["probe", str(ROOT / "routes_local.toml"), "--check-policy"]
         with patch("sys.argv", argv), patch.object(probe, "probe", return_value=results):
             self.assertEqual(probe.main(), 0)
 
@@ -63,6 +63,12 @@ class ProbeSchemaTest(unittest.TestCase):
     def test_probe_cli_reads_standalone_default_target(self):
         for path in sorted(ROOT.glob("routes_*.toml")):
             with self.subTest(profile=path.name), patch("sys.argv", ["probe", str(path)]), patch.object(probe, "probe", return_value=[]) as run:
+                if path.name == "routes_blended.toml":
+                    with self.assertRaises(SystemExit) as failure:
+                        probe.main()
+                    self.assertEqual(failure.exception.code, 2)
+                    run.assert_not_called()
+                    continue
                 self.assertEqual(probe.main(), 0)
                 self.assertEqual(run.call_args.args[2], load_config(path)["routes"]["stage"]["default_target"])
                 self.assertEqual(run.call_args.args[0]["classify_trigger"], "user_turn")
