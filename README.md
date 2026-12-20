@@ -84,7 +84,7 @@ routing policy, and provider definitions live separately:
 | `config/decision/groundhog.toml` | Local Groundhog decision endpoint, served model, timeout, and input limits |
 | `config/decision/bison.toml` | Alternative local Bison decision profile for a service running that model |
 | `config/decision/elephant.toml` | Optional Elephant profile with automatic model discovery and token fitting |
-| [`config/routing/stage.toml`](config/routing/stage.toml) | Local low and high effort, escalation sensitivity and hold period |
+| [`config/routing/stage.toml`](config/routing/stage.toml) | Local low and high targets, escalation sensitivity and hold period |
 | `config/routing/four-category.toml` | Decision route, instructions, categories and probability gates |
 | `config/routing/aliases.toml` | Shared explicit low, high and max passthroughs |
 | `config/llms/<provider>.toml` | Provider clients, credential references, models, generation settings, and headers |
@@ -120,20 +120,21 @@ Helm or cluster changes. Keep overrides small and explicit to avoid new drift.
 the native `stage_router`. Its automatic `daedalus` route has no classifier
 or remote judge. With `efficient_first`, a fresh request starts at `low`.
 The gateway checks recent history on each continuation. Repeated tool
-timeouts can raise effort to `high`. The availability fallback from `low` is
-also `high`. Both targets use `inkling-codex` on the same Dynamo Responses
-endpoint with a different `chat_template_kwargs.reasoning_effort`. An outage
-of that endpoint can affect both tiers.
+timeouts can switch the target to `high`. The availability fallback from
+`low` is also `high`. The `low` target uses the `inkling-codex` adapter.
+The `high` target uses the base model, `thinkingmachines/Inkling-2-Mini`.
+Both default to `high` for `chat_template_kwargs.reasoning_effort` and
+share a Dynamo Responses endpoint. An outage there can affect both tiers.
 
 The pinned server spells the hold setting `capable_hold_turns`. Zero lets
-the router re-evaluate the next request without carrying high effort into a
-fresh task in the same session. The router uses text signals. Keep negated
+the router re-evaluate the next request. A fresh task in the same session
+starts on `low`. The router uses text signals. Keep negated
 timeout labels out of successful tool metadata and preserve actual output.
 The Agent reports `Within time limit: True` for timely commands and
 `Timed out: True` for real sandbox timeouts.
 
 Stage does not estimate the difficulty of an opening question. Request
-`daedalus/high` to start difficult work at high effort. Only an explicit
+`daedalus/high` to start on the base model. Only an explicit
 `daedalus/max` selects Together's Inkling-2-Small over Chat Completions with
 `reasoning_effort` set to `high`. Keep the Together credential available for
 that alias and the deployment checks.
@@ -149,9 +150,10 @@ These profiles share probability gates and a `high` default. A root profile
 can override settings such as `[routes.stage.classifier.choices.low]`. Remove
 that override to inherit the shared value again.
 
-`routes_local.toml` sends all three generation targets to Inkling 2 Mini through
-the Dynamo frontend in the `daedalus-dynamo` namespace. It uses OpenAI Chat
-Completions without a provider API key. The service URL and served model IDs
+`routes_local.toml` uses the same local models and effort defaults for `low`
+and `high` as the blended profile. Its `max` target uses the base model with
+`max` effort. It calls the Dynamo frontend in the `daedalus-dynamo` namespace
+over OpenAI Chat Completions without a provider API key. The URL and model IDs
 are in `config/llms/local.toml`. Select it with `ROUTES_FILE=routes_local.toml`.
 
 Inspect the composed configuration without resolving header variables:

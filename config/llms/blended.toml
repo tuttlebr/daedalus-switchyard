@@ -15,7 +15,7 @@ extra_body = { stream = true, reasoning_effort = "high" }
 
 [targets.high]
 id = "high"
-model = "inkling-codex"
+model = "thinkingmachines/Inkling-2-Mini"
 llm_client = "local"
 serving_context_tokens = 524288
 extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }
@@ -25,4 +25,4 @@ id = "low"
 model = "inkling-codex"
 llm_client = "local"
 serving_context_tokens = 524288
-extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "low" } }
+extra_body = { stream = true, chat_template_kwargs = { reasoning_effort = "high" } }

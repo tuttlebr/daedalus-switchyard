@@ -37,11 +37,11 @@ class ProviderRoutesTest(unittest.TestCase):
         self.assertEqual(stage["capable_hold_turns"], 0)
         self.assertEqual((stage["efficient_target"], stage["capable_target"]), ("low", "high"))
         self.assertEqual(routing_targets(stage), {"low", "high"})
-        for level in routing_targets(stage):
+        for level, model in (("low", "inkling-codex"), ("high", "thinkingmachines/Inkling-2-Mini")):
             target = blended["targets"][level]
             self.assertEqual(target["llm_client"], "local")
-            self.assertEqual(target["model"], "inkling-codex")
-            self.assertEqual(target["extra_body"]["chat_template_kwargs"]["reasoning_effort"], level)
+            self.assertEqual(target["model"], model)
+            self.assertEqual(target["extra_body"]["chat_template_kwargs"]["reasoning_effort"], "high")
         self.assertEqual(blended["targets"]["max"]["llm_client"], "together")
         for target in blended["targets"].values():
             if target["llm_client"] != "local":

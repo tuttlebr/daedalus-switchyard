@@ -10,16 +10,16 @@ extra_headers = { x-multi-turn-session-id = "${GLOBAL_SESSION_ID}", x-session-af
 id = "max"
 model = "accounts/fireworks/models/muse-spark-open"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate" }
 
 [targets.high]
 id = "high"
 model = "accounts/fireworks/models/inkling-2-small"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate" }
 
 [targets.low]
 id = "low"
 model = "accounts/fireworks/models/inkling-2-mini"
 llm_client = "fireworks"
-extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "disabled", context_length_exceeded_behavior = "truncate", service_tier = "priority" }
+extra_body = { stream = true, reasoning = { effort = "high" }, reasoning_history = "interleaved", context_length_exceeded_behavior = "truncate" }

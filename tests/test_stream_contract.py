@@ -234,7 +234,7 @@ class StreamContractTest(unittest.TestCase):
                     self.assertEqual(body["reasoning_effort"], "high")
                 else:
                     self.assertEqual(endpoint, "/v1/responses")
-                    self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"], expected)
+                    self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"], "high")
 
             fresh = [{"role": "user", "content": "Check the two results."}]
             for timeout in (False, True):
@@ -256,6 +256,35 @@ class StreamContractTest(unittest.TestCase):
             check(history, "high")
             for level in ("low", "high", "max"):
                 check(history, level, "daedalus/" + level)
+
+    def test_provider_defaults_reach_the_selected_model(self):
+        models = {
+            "local": ("inkling-codex", "thinkingmachines/Inkling-2-Mini", "thinkingmachines/Inkling-2-Mini"),
+            "fireworks": ("accounts/fireworks/models/inkling-2-mini",
+                          "accounts/fireworks/models/inkling-2-small",
+                          "accounts/fireworks/models/muse-spark-open"),
+            "openrouter": ("mistralai/mistral-5-flash:nitro",) * 3,
+        }
+        for provider, targets in models.items():
+            with self.gateway(ROOT / f"routes_{provider}.toml") as (call, state, _):
+                for level, model in zip(("low", "high", "max"), targets):
+                    with self.subTest(provider=provider, level=level):
+                        call(f"daedalus/{level}", "responses", True)
+                        self.assertEqual(state["target"], level)
+                        [(endpoint, body)] = state["captured"]
+                        self.assertEqual(body["model"], model)
+                        if provider == "local":
+                            self.assertEqual(endpoint, "/v1/chat/completions")
+                            effort = "max" if level == "max" else "high"
+                            self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"], effort)
+                        elif provider == "fireworks":
+                            self.assertEqual(endpoint, "/v1/responses")
+                            self.assertEqual(body["reasoning"]["effort"], "high")
+                            self.assertEqual(body["reasoning_history"], "interleaved")
+                            self.assertNotIn("service_tier", body)
+                        else:
+                            self.assertEqual(endpoint, "/v1/responses")
+                            self.assertEqual(body["reasoning"], {"enabled": True, "effort": level})
 
     def test_shared_policy_accepts_a_winning_max_at_half_and_falls_back_below(self):
         with self.gateway(ROOT / "routes_local.toml") as (call, state, _):

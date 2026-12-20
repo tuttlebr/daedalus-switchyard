@@ -7,18 +7,18 @@ api_key_env = "OPENROUTER_API_KEY"
 
 [targets.max]
 id = "max"
-model = "openai/gpt-6.3-astra:nitro"
+model = "mistralai/mistral-5-flash:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "max" } }
 
 [targets.high]
 id = "high"
-model = "openai/gpt-6.2-sol:nitro"
+model = "mistralai/mistral-5-flash:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "high" } }
 
 [targets.low]
 id = "low"
-model = "openai/gpt-6-luna:nitro"
+model = "mistralai/mistral-5-flash:nitro"
 llm_client = "openrouter"
 extra_body = { stream = true, reasoning = { enabled = true, effort = "low" } }
