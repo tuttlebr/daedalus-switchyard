@@ -1,6 +1,6 @@
 include = ["aliases.toml"]
 
-# Keep automatic generation on local Inkling. Only daedalus/max uses Together.
+# Automatic requests start at low and can move to high. Max is an explicit alias.
 [routes.stage]
 id = "daedalus"
 type = "stage_router"

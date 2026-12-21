@@ -237,7 +237,7 @@ class StreamContractTest(unittest.TestCase):
                 }[client["format"]])
                 self.assertIs(body["stream"], True)
                 # A hosted target may intentionally leave effort to the provider.
-                for field in ("chat_template_kwargs", "reasoning_effort", "reasoning"):
+                for field in ("chat_template_kwargs", "reasoning_effort", "reasoning", "provider"):
                     if field in target["extra_body"]:
                         self.assertEqual(body[field], target["extra_body"][field])
                     else:
@@ -298,7 +298,9 @@ class StreamContractTest(unittest.TestCase):
             "fireworks": ("accounts/fireworks/models/inkling-2-mini",
                           "accounts/fireworks/models/inkling-2-small",
                           "accounts/fireworks/models/muse-spark-open"),
-            "openrouter": ("mistralai/mistral-5-flash:nitro",) * 3,
+            "openrouter": ("meta/muse-glimmer-1.5:nitro",
+                           "mistralai/mistral-5-nano:nitro",
+                           "mistralai/mistral-5-flash:nitro"),
         }
         for provider, targets in models.items():
             with self.gateway(ROOT / f"routes_{provider}.toml") as (call, state, _):
@@ -319,7 +321,10 @@ class StreamContractTest(unittest.TestCase):
                             self.assertNotIn("service_tier", body)
                         else:
                             self.assertEqual(endpoint, "/v1/responses")
-                            self.assertEqual(body["reasoning"], {"enabled": True, "effort": level})
+                            owner = "deepinfra/fp4" if level == "low" else "mistral/eu"
+                            self.assertEqual(body["provider"], {"only": [owner], "allow_fallbacks": False})
+                            reasoning = {"effort": "medium"} if level == "low" else {"enabled": True}
+                            self.assertEqual(body["reasoning"], reasoning)
 
     def test_shared_policy_accepts_a_winning_max_at_half_and_falls_back_below(self):
         with self.gateway(ROOT / "routes_local.toml") as (call, state, _):

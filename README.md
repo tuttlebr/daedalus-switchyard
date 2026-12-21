@@ -121,10 +121,11 @@ the native `stage_router`. Its automatic `daedalus` route has no classifier
 or remote judge. With `efficient_first`, a fresh request starts at `low`.
 The gateway checks recent history on each continuation. Repeated tool
 timeouts can switch the target to `high`. The availability fallback from
-`low` is also `high`. The `low` target uses the `inkling-codex` adapter.
-The `high` target uses the base model, `thinkingmachines/Inkling-2-Mini`.
-Both default to `high` for `chat_template_kwargs.reasoning_effort` and
-share a Dynamo Responses endpoint. An outage there can affect both tiers.
+`low` is also `high`. The `low` target uses the local `inkling-codex` adapter
+with `chat_template_kwargs.reasoning_effort` set to `high`. The `high` target
+uses Mistral 5 Nano through OpenRouter. Automatic escalation can therefore
+send the conversation, tool definitions and tool results to a hosted model.
+Select `daedalus/low` to pin generation to the local target.
 
 The pinned server spells the hold setting `capable_hold_turns`. Zero lets
 the router re-evaluate the next request. A fresh task in the same session
@@ -134,10 +135,10 @@ The Agent reports `Within time limit: True` for timely commands and
 `Timed out: True` for real sandbox timeouts.
 
 Stage does not estimate the difficulty of an opening question. Request
-`daedalus/high` to start on the base model. Only an explicit
-`daedalus/max` selects Together's Inkling-2-Small over Chat Completions with
-`reasoning_effort` set to `high`. Keep the Together credential available for
-that alias and the deployment checks.
+`daedalus/high` to start on Nano. An explicit `daedalus/max` selects
+Mistral 5 Flash. Both hosted targets use the OpenRouter Responses API
+with reasoning enabled and provider selection restricted to `mistral/eu`.
+Keep the OpenRouter credential available for both targets and deployment checks.
 
 The [stream tests](tests/test_stream_contract.py) exercise healthy commands,
 repeated timeouts, a fresh request in the same session and explicit
@@ -150,8 +151,9 @@ These profiles share probability gates and a `high` default. A root profile
 can override settings such as `[routes.stage.classifier.choices.low]`. Remove
 that override to inherit the shared value again.
 
-`routes_local.toml` uses the same local models and effort defaults for `low`
-and `high` as the blended profile. Its `max` target uses the base model with
+`routes_local.toml` uses `inkling-codex` for `low` and the base
+`thinkingmachines/Inkling-2-Mini` for `high`, both with high reasoning effort.
+Its `max` target uses the base model with
 `max` effort. It calls the Dynamo frontend in the `daedalus-dynamo` namespace
 over OpenAI Chat Completions without a provider API key. The URL and model IDs
 are in `config/llms/local.toml`. Select it with `ROUTES_FILE=routes_local.toml`.
@@ -223,7 +225,7 @@ claiming an improvement or tuning provider mappings.
 ```mermaid
 flowchart LR
   A[Agent or API client] --> B[Switchyard]
-  B -->|blended automatic| C[local low / high]
+  B -->|blended automatic| C[local low / hosted high]
   B -->|other automatic profiles| F[Decision · low / high / max]
   C --> D[Configured provider targets]
   F --> D

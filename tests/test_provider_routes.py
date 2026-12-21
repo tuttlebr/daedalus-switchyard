@@ -38,20 +38,16 @@ class ProviderRoutesTest(unittest.TestCase):
         self.assertEqual((stage["efficient_target"], stage["capable_target"]), ("low", "high"))
         self.assertEqual(routing_targets(stage), {"low", "high"})
         self.assertEqual(clients["local"]["format"], "openai_responses")
-        local_tiers = []
-        for level in ("low", "high"):
+        low = blended["targets"]["low"]
+        self.assertEqual((low["llm_client"], low["model"]), ("local", "inkling-codex"))
+        self.assertEqual(low["extra_body"]["chat_template_kwargs"]["reasoning_effort"], "high")
+        hosted = "openrouter"
+        standalone = load_config(ROOT / "routes_openrouter.toml")
+        for level in ("high", "max"):
             target = blended["targets"][level]
-            self.assertEqual(target["llm_client"], "local")
-            effort = target["extra_body"]["chat_template_kwargs"]["reasoning_effort"]
-            local_tiers.append((target["model"], effort))
-        # Stage can escalate by changing the model or its native effort.
-        self.assertIn(local_tiers, [
-            [("inkling-codex", "high"), ("thinkingmachines/Inkling-2-Mini", "high")],
-            [("inkling-codex", "medium"), ("inkling-codex", "high")],
-        ])
-        hosted = blended["targets"]["max"]["llm_client"]
-        self.assertNotEqual(hosted, "local")
-        provider = load_config(ROOT / f"routes_{hosted}.toml")["llm_clients"][hosted]
+            self.assertEqual(target["llm_client"], hosted)
+            self.assertEqual(target, standalone["targets"][level])
+        provider = standalone["llm_clients"][hosted]
         for field in ("base_url", "format", "api_key_env"):
             self.assertEqual(clients[hosted][field], provider[field])
         self.assertEqual(keys, [provider["api_key_env"]])
