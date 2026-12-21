@@ -21,6 +21,7 @@ import unittest
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from scripts.list_api_key_envs import api_key_environment_names
@@ -229,12 +230,18 @@ class StreamContractTest(unittest.TestCase):
                 [(endpoint, body)] = state["captured"]
                 target = config["targets"][expected]
                 self.assertEqual(body["model"], target["model"])
-                if expected == "max":
-                    self.assertEqual(endpoint, "/v1/chat/completions")
-                    self.assertEqual(body["reasoning_effort"], "high")
-                else:
-                    self.assertEqual(endpoint, "/v1/responses")
-                    self.assertEqual(body["chat_template_kwargs"]["reasoning_effort"], "high")
+                client = config["llm_clients"][target["llm_client"]]
+                self.assertEqual(endpoint, {
+                    "openai_chat": "/v1/chat/completions",
+                    "openai_responses": "/v1/responses",
+                }[client["format"]])
+                self.assertIs(body["stream"], True)
+                # A hosted target may intentionally leave effort to the provider.
+                for field in ("chat_template_kwargs", "reasoning_effort", "reasoning"):
+                    if field in target["extra_body"]:
+                        self.assertEqual(body[field], target["extra_body"][field])
+                    else:
+                        self.assertNotIn(field, body)
 
             fresh = [{"role": "user", "content": "Check the two results."}]
             for timeout in (False, True):
@@ -256,6 +263,34 @@ class StreamContractTest(unittest.TestCase):
             check(history, "high")
             for level in ("low", "high", "max"):
                 check(history, level, "daedalus/" + level)
+
+    def test_blended_background_chat_retries_only_the_pinned_low_target(self):
+        with self.gateway(ROOT / "routes_blended.toml") as (call, state, config):
+            target = config["targets"]["low"]
+            # Hindsight requests text transport and validates the JSON itself.
+            fields = {
+                "response_format": {"type": "text"},
+                "reasoning_effort": "low",
+                "stream_options": {"include_usage": True},
+            }
+            state["unavailable_model"] = target["model"]
+            with self.assertRaises(HTTPError) as error:
+                call("daedalus/low", "chat", True, **fields)
+            self.assertGreaterEqual(error.exception.code, 500)
+            self.assertEqual(len(state["captured"]), 3)
+            for path, sent in state["captured"]:
+                self.assertEqual(path, "/v1/responses")
+                self.assertEqual(sent["model"], target["model"])
+                self.assertEqual(sent["chat_template_kwargs"], target["extra_body"]["chat_template_kwargs"])
+                self.assertEqual(sent["text"]["format"], fields["response_format"])
+                self.assertEqual(sent["reasoning"]["effort"], fields["reasoning_effort"])
+                self.assertIs(sent["stream"], True)
+            del state["unavailable_model"]
+            _, reply = call("daedalus/low", "chat", True, **fields)
+            self.assertEqual(state["target"], "low")
+            self.assertEqual(len(state["captured"]), 1)
+            self.assertIn("OK", reply)
+            self.assertIn("[DONE]", reply)
 
     def test_provider_defaults_reach_the_selected_model(self):
         models = {
