@@ -9,16 +9,16 @@ api_key_env = "OPENROUTER_API_KEY"
 id = "max"
 model = "mistralai/mistral-5-flash:nitro"
 llm_client = "openrouter"
-extra_body = { stream = true, reasoning = { enabled = true, effort = "max" } }
+extra_body = { stream = true, provider = { only = ["mistral/eu"], allow_fallbacks = false }, reasoning = { enabled = true } }
 
 [targets.high]
 id = "high"
-model = "mistralai/mistral-5-flash:nitro"
+model = "mistralai/mistral-5-nano:nitro"
 llm_client = "openrouter"
-extra_body = { stream = true, reasoning = { enabled = true, effort = "high" } }
+extra_body = { stream = true, provider = { only = ["mistral/eu"], allow_fallbacks = false }, reasoning = { enabled = true } }
 
 [targets.low]
 id = "low"
-model = "mistralai/mistral-5-flash:nitro"
+model = "meta/muse-glimmer-1.5:nitro"
 llm_client = "openrouter"
-extra_body = { stream = true, reasoning = { enabled = true, effort = "low" } }
+extra_body = { stream = true, provider = { only = ["deepinfra/fp4"], allow_fallbacks = false }, reasoning = { effort = "medium" } }
