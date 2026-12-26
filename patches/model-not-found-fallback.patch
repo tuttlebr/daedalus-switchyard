@@ -1,0 +1,166 @@
+diff --git a/crates/libsy-llm-client/src/run.rs b/crates/libsy-llm-client/src/run.rs
+index 15f7fbc..5a1f454 100644
+--- a/crates/libsy-llm-client/src/run.rs
++++ b/crates/libsy-llm-client/src/run.rs
+@@ -221,11 +221,11 @@ async fn call_first_available(
+     observe: &(dyn Fn(LlmCallObservation) + Send + Sync),
+ ) -> Result<Response> {
+     for (index, target) in models.iter().enumerate() {
+-        let request = clients.prepare_completion_request(request.clone(), target);
++        let prepared = clients.prepare_completion_request(request.clone(), target);
+         match call_one(
+             clients,
+             target,
+-            request,
++            prepared,
+             algorithm,
+             observe,
+             index,
+@@ -236,7 +236,7 @@ async fn call_first_available(
+         {
+             Ok(response) => return Ok(response),
+             Err(error) if index + 1 == models.len() => return Err(error),
+-            Err(error) => match fallback_reason(&error) {
++            Err(error) => match clients.completion_fallback_reason(&error, request) {
+                 Some(reason) => tracing::info!(
+                     from = %target,
+                     to = %models[index + 1],
+@@ -556,6 +556,7 @@ fn conversation_id(fields: &serde_json::Map<String, Value>) -> Option<&str> {
+ #[derive(Clone)]
+ pub struct ClientRouter {
+     inner: Arc<ClientRouting>,
++    fallback_on_not_found: Arc<[ModelId]>,
+ }
+ 
+ struct ClientRouting {
+@@ -623,6 +624,7 @@ impl ClientRouter {
+             .next()
+             .is_some_and(|first| clients.any(|client| !Arc::ptr_eq(first, client)));
+         Self {
++            fallback_on_not_found: Arc::default(),
+             inner: Arc::new(ClientRouting {
+                 routing: Routing::ByModel(by_model),
+                 target_prompts,
+@@ -640,6 +642,7 @@ impl ClientRouter {
+     /// only duplicate that.
+     pub fn single(client: Arc<dyn RoutedLlmClient>) -> Self {
+         Self {
++            fallback_on_not_found: Arc::default(),
+             inner: Arc::new(ClientRouting {
+                 routing: Routing::Single(client),
+                 target_prompts: HashMap::new(),
+@@ -650,6 +653,33 @@ impl ClientRouter {
+         }
+     }
+ 
++    /// These targets return HTTP 404 while the serving model is unregistered.
++    /// Only advance to an existing candidate. Never retry the missing model.
++    pub fn with_not_found_fallback(mut self, targets: Vec<ModelId>) -> Self {
++        self.fallback_on_not_found = targets.into();
++        self
++    }
++
++    fn completion_fallback_reason(
++        &self,
++        error: &LibsyError,
++        request: &Request,
++    ) -> Option<RoutingFallbackReason> {
++        if let LibsyError::ClientCall { target, source } = error
++            && matches!(source, LlmClientError::UpstreamHttp { status, .. } if *status == StatusCode::NOT_FOUND)
++            && self.fallback_on_not_found.contains(target)
++        {
++            // Even a state ID unknown to this replica may belong to the provider.
++            // A missing response or conversation is not a model outage.
++            let fields = &request.llm_request.extensions.fields;
++            if !fields.contains_key("previous_response_id") && !fields.contains_key("conversation")
++            {
++                return Some(RoutingFallbackReason::Unavailable);
++            }
++        }
++        fallback_reason(error)
++    }
++
+     /// The client that serves `model`.
+     ///
+     /// Errors with [`LlmClientError::Configuration`] when the router maps models and has no
+@@ -1891,6 +1921,38 @@ mod tests {
+         Ok(())
+     }
+ 
++    #[test]
++    fn not_found_fallback_is_specific_to_the_failing_target() {
++        let clients =
++            ClientRouter::new(HashMap::new()).with_not_found_fallback(vec![ModelId::from("local")]);
++        let missing = |target: &str| {
++            LibsyError::client_call(
++                target,
++                LlmClientError::UpstreamHttp {
++                    status: StatusCode::NOT_FOUND,
++                    body: String::new(),
++                },
++            )
++        };
++        let mut req = request();
++        assert_eq!(
++            clients.completion_fallback_reason(&missing("other"), &req),
++            None
++        );
++        assert_eq!(
++            clients.completion_fallback_reason(&missing("local"), &req),
++            Some(RoutingFallbackReason::Unavailable)
++        );
++        req.llm_request
++            .extensions
++            .fields
++            .insert("conversation".into(), json!({"id": "conv_unknown"}));
++        assert_eq!(
++            clients.completion_fallback_reason(&missing("local"), &req),
++            None
++        );
++    }
++
+     #[test]
+     fn fallback_only_accepts_context_policy_and_unavailable_failures() {
+         let error = |source| LibsyError::client_call("target", source);
+diff --git a/crates/switchyard-runner/src/config.rs b/crates/switchyard-runner/src/config.rs
+index fc805b7..108b8f8 100644
+--- a/crates/switchyard-runner/src/config.rs
++++ b/crates/switchyard-runner/src/config.rs
+@@ -388,6 +388,7 @@ impl DeploymentConfig {
+         let mut by_model = HashMap::new();
+         let mut targets_by_model: HashMap<&str, (&str, &TargetConfig)> = HashMap::new();
+         let mut caller_auth = None;
++        let mut fallback_on_not_found = Vec::new();
+         for name in route.callable_target_names() {
+             let target = self.targets.get(name).ok_or_else(|| {
+                 RunnerError::configuration(format!("route references unknown target {name}"))
+@@ -409,6 +410,9 @@ impl DeploymentConfig {
+                     target.llm_client
+                 ))
+             })?;
++            if client_config.fallback_on_not_found {
++                fallback_on_not_found.push(target.id.clone());
++            }
+             if client_config.forward_auth {
+                 let target_auth = client_config.format.caller_auth_kind();
+                 if caller_auth.is_some_and(|kind| kind != target_auth) {
+@@ -431,7 +435,8 @@ impl DeploymentConfig {
+             prompts,
+             routing_answer_target,
+             &completion_targets,
+-        );
++        )
++        .with_not_found_fallback(fallback_on_not_found);
+         Ok((router, caller_auth))
+     }
+ 
+@@ -597,6 +602,9 @@ struct LlmClientConfig {
+     /// Keep provider-bound reasoning on compatible endpoints that require it.
+     #[serde(default)]
+     requires_reasoning_replay: bool,
++    /// Eligible for completion fallback while a model is missing from discovery.
++    #[serde(default)]
++    fallback_on_not_found: bool,
+     api_key_env: Option<String>,
+     #[serde(default)]
+     forward_auth: bool,

@@ -127,6 +127,19 @@ uses Mistral 5 Nano through OpenRouter. Automatic escalation can therefore
 send the conversation, tool definitions and tool results to a hosted model.
 Select `daedalus/low` to pin generation to the local target.
 
+The blended local client sets `fallback_on_not_found = true`. Dynamo can
+accept connections while its model is still registering. If a completion
+returns HTTP 404 before streaming, Switchyard immediately tries the next
+candidate on the automatic route. This applies to any such 404 on that
+client, including a misconfigured URL. Requests carrying `previous_response_id`
+or `conversation` keep the 404 because the missing resource may be provider
+state. Explicit aliases have no alternate candidate. Other clients default
+to `false`.
+
+Deploy the image with the [404 fallback patch](patches/model-not-found-fallback.patch)
+and the blended configuration together. Older images reject the new field.
+For rollback, restore both the previous image and its configuration.
+
 The pinned server spells the hold setting `capable_hold_turns`. Zero lets
 the router re-evaluate the next request. A fresh task in the same session
 starts on `low`. The router uses text signals. Keep negated

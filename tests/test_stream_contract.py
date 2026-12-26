@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
+from uuid import uuid4
 
 from scripts.list_api_key_envs import api_key_environment_names
 from scripts.render_routes import compose_source, dumps
@@ -59,7 +60,7 @@ def responses_reply(body):
     item = {"id": "msg_fixture", "type": "message", "role": "assistant",
             "status": "completed",
             "content": [{"type": "output_text", "text": "OK", "annotations": []}]}
-    response = {"id": "resp_fixture", "object": "response", "created_at": 1,
+    response = {"id": f"resp_{uuid4().hex}", "object": "response", "created_at": 1,
                 "status": "completed", "model": body["model"], "output": [item],
                 "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}}
     if not body.get("stream"):
@@ -83,7 +84,7 @@ def responses_reply(body):
 class StreamContractTest(unittest.TestCase):
     @contextmanager
     def gateway(self, path, *, chat_provider=False):
-        state = {"captured": [], "abort": False}
+        state = {"captured": [], "abort": False, "failures": {}}
         config = tomllib.loads(compose_source(path))
         classifier = config["routes"]["stage"].get("classifier", {})
         choices = list(classifier.get("choices", {}))
@@ -111,8 +112,8 @@ class StreamContractTest(unittest.TestCase):
                     })
                 else:
                     state["captured"].append((self.path, body))
-                    if body["model"] == state.get("unavailable_model"):
-                        self.send_error(503)
+                    if status := state["failures"].get(body["model"]):
+                        self.send_error(status)
                         return
                     reply = chat_reply if self.path.endswith("/chat/completions") else responses_reply
                     if "chat_frames" in state:
@@ -225,7 +226,8 @@ class StreamContractTest(unittest.TestCase):
             headers = {"x-switchyard-session-id": "one-conversation"}
 
             def check(history, expected, model="daedalus"):
-                call(model, "responses", True, headers=headers, input=history)
+                _, raw = call(model, "responses", True, headers=headers, input=history)
+                self.assertIn("response.completed", raw)
                 self.assertEqual(state["target"], expected)
                 [(endpoint, body)] = state["captured"]
                 target = config["targets"][expected]
@@ -273,7 +275,7 @@ class StreamContractTest(unittest.TestCase):
                 "reasoning_effort": "low",
                 "stream_options": {"include_usage": True},
             }
-            state["unavailable_model"] = target["model"]
+            state["failures"][target["model"]] = 503
             with self.assertRaises(HTTPError) as error:
                 call("daedalus/low", "chat", True, **fields)
             self.assertGreaterEqual(error.exception.code, 500)
@@ -285,7 +287,7 @@ class StreamContractTest(unittest.TestCase):
                 self.assertEqual(sent["text"]["format"], fields["response_format"])
                 self.assertEqual(sent["reasoning"]["effort"], fields["reasoning_effort"])
                 self.assertIs(sent["stream"], True)
-            del state["unavailable_model"]
+            state["failures"].clear()
             _, reply = call("daedalus/low", "chat", True, **fields)
             self.assertEqual(state["target"], "low")
             self.assertEqual(len(state["captured"]), 1)
@@ -483,6 +485,66 @@ class StreamContractTest(unittest.TestCase):
                             self.assertEqual(sent["parameters"],
                                              expected if provider == "fireworks" else parameters)
 
+    def test_blended_local_model_missing_before_stream(self):
+        with self.gateway(ROOT / "routes_blended.toml") as (call, state, config):
+            low, high = (config["targets"][key]["model"] for key in ("low", "high"))
+            state["failures"] = {low: 404}
+            for inbound in ("chat", "responses"):
+                with self.subTest(inbound=inbound):
+                    _, raw = call("daedalus", inbound, True)
+                    self.assertIn("[DONE]" if inbound == "chat" else "response.completed", raw)
+                    self.assertIn("OK", raw)
+                    self.assertEqual(state["target"], "high")
+                    self.assertEqual([b["model"] for _, b in state["captured"]], [low, high])
+                    first, second = [b for _, b in state["captured"]]
+                    self.assertEqual(first["input"], second["input"])
+                    self.assertNotIn("chat_template_kwargs", second)
+                    self.assertEqual(second["provider"], config["targets"]["high"]["extra_body"]["provider"])
+
+            # An alias is a hard pin. Missing provider state must also stay local.
+            for route, fields in (
+                ("daedalus/low", {}),
+                ("daedalus", {"previous_response_id": "resp_missing"}),
+                ("daedalus", {"conversation": "conv_missing"}),
+            ):
+                with self.subTest(route=route, fields=fields):
+                    with self.assertRaises(HTTPError) as error:
+                        call(route, "responses", True, **fields)
+                    self.assertEqual(error.exception.code, 404)
+                    self.assertEqual([b["model"] for _, b in state["captured"]], [low])
+
+            for status in (400, 401):
+                state["failures"] = {low: status}
+                with self.assertRaises(HTTPError) as error:
+                    call("daedalus", "responses", True)
+                self.assertEqual(error.exception.code, status)
+                self.assertEqual([b["model"] for _, b in state["captured"]], [low])
+
+            state["failures"] = {low: 404, high: 503}
+            with self.assertRaises(HTTPError) as error:
+                call("daedalus", "responses", True)
+            self.assertEqual(error.exception.code, 503)
+            self.assertEqual([b["model"] for _, b in state["captured"]], [low, high, high, high])
+
+            state["failures"].clear()
+            _, raw = call("daedalus", "responses", True)
+            self.assertIn("response.completed", raw)
+            self.assertEqual([b["model"] for _, b in state["captured"]], [low])
+
+    def test_not_found_without_opt_in_is_terminal(self):
+        config = tomllib.loads(compose_source(ROOT / "routes_blended.toml"))
+        del config["llm_clients"]["local"]["fallback_on_not_found"]
+        with tempfile.TemporaryDirectory() as directory:
+            routes = Path(directory) / "routes.toml"
+            routes.write_text(dumps(config))
+            with self.gateway(routes) as (call, state, _):
+                low = config["targets"]["low"]["model"]
+                state["failures"][low] = 404
+                with self.assertRaises(HTTPError) as error:
+                    call("daedalus", "responses", True)
+                self.assertEqual(error.exception.code, 404)
+                self.assertEqual([b["model"] for _, b in state["captured"]], [low])
+
     def test_fallback_applies_its_own_replay_policy(self):
         config = tomllib.loads(compose_source(ROOT / "routes_blended.toml"))
         # The blended profile's provider inventory is operator-configurable.
@@ -501,7 +563,7 @@ class StreamContractTest(unittest.TestCase):
             routes = Path(directory) / "routes.toml"
             routes.write_text(dumps(config))
             with self.gateway(routes) as (call, state, _):
-                state["unavailable_model"] = "optional-provider"
+                state["failures"]["optional-provider"] = 503
                 _, raw = call("daedalus", "responses", True, input=[
                     {"role": "user", "content": "Read the marker."}, reasoning,
                     {"type": "function_call", "name": "lookup", "call_id": "one", "arguments": "{}"},

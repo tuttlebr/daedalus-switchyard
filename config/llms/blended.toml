@@ -1,5 +1,7 @@
 [llm_clients.local]
 format = "openai_responses"
+# Dynamo can return 404 while the frontend waits for a worker to register.
+fallback_on_not_found = true
 base_url = "http://mx-inkling-2-mini-l40s-tp2-frontend.daedalus-dynamo.svc.cluster.local:8000/v1"
 
 [llm_clients.openrouter]
